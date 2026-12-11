@@ -1,0 +1,44 @@
+package me.nathanfallet.reelay.presentation.config
+
+import io.ktor.http.*
+import io.ktor.server.application.*
+import io.ktor.server.http.content.*
+import io.ktor.server.plugins.cors.routing.*
+import io.ktor.server.resources.*
+import io.ktor.server.routing.*
+import me.nathanfallet.reelay.presentation.routes.health.healthRoutes
+import me.nathanfallet.reelay.presentation.routes.settings.settingsRoutes
+import me.nathanfallet.reelay.presentation.routes.web.loginWebRoutes
+import me.nathanfallet.reelay.presentation.routes.web.settingsWebRoutes
+import me.nathanfallet.reelay.presentation.routes.web.webRoutes
+import org.koin.ktor.ext.get
+
+fun Application.configureRouting() {
+    install(Resources)
+    install(IgnoreTrailingSlash)
+    install(CORS) {
+        allowMethod(HttpMethod.Options)
+        allowMethod(HttpMethod.Put)
+        allowMethod(HttpMethod.Delete)
+        allowMethod(HttpMethod.Patch)
+        allowHeader(HttpHeaders.ContentType)
+        allowHeader(HttpHeaders.Authorization)
+        allowHeader(HttpHeaders.XRequestId)
+        exposeHeader(HttpHeaders.XRequestId)
+        anyHost()
+    }
+    val accessToken = accessToken()
+    routing {
+        // Probe, which must answer without any authentication
+        healthRoutes(get())
+
+        // JSON API
+        settingsRoutes(get())
+
+        // Server-rendered web UI + its assets
+        loginWebRoutes(accessToken)
+        webRoutes(get())
+        settingsWebRoutes(get())
+        staticResources("", "static")
+    }
+}

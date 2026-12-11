@@ -1,0 +1,116 @@
+package me.nathanfallet.reelay.domain.models.settings
+
+/**
+ * Every runtime setting reelay knows. Only the infrastructure (database, RabbitMQ, encryption key)
+ * comes from the environment; all of these are set on the Settings page (or the API / MCP) and stored
+ * in the database. [secret] values are sealed at rest and never read back by any surface.
+ *
+ * [key] is the stable identifier stored in the database: never rename one.
+ */
+enum class Setting(
+    val key: String,
+    val group: SettingGroup,
+    val label: String,
+    val description: String,
+    val type: SettingType = SettingType.TEXT,
+    val secret: Boolean = false,
+    val defaultValue: String? = null,
+) {
+    PUBLIC_BASE_URL(
+        "general.publicBaseUrl", SettingGroup.GENERAL, "Public base URL",
+        "HTTPS URL this instance is reachable at from the internet (e.g. https://reelay.example.com, or a " +
+                "tunnel). OAuth redirect URIs are built from it, and Instagram downloads the media to publish " +
+                "from signed links under it. Leave empty to use the URL of the current request.",
+        SettingType.URL,
+    ),
+
+    INSTAGRAM_APP_ID(
+        "instagram.appId", SettingGroup.INSTAGRAM, "Instagram app ID",
+        "The Instagram app ID shown under Instagram > API setup with Instagram login (not the Meta app ID).",
+    ),
+    INSTAGRAM_APP_SECRET(
+        "instagram.appSecret", SettingGroup.INSTAGRAM, "Instagram app secret",
+        "The matching Instagram app secret.", secret = true,
+    ),
+    INSTAGRAM_API_VERSION(
+        "instagram.apiVersion", SettingGroup.INSTAGRAM, "Graph API version",
+        "The graph.instagram.com version to call.", defaultValue = "v27.0",
+    ),
+
+    TIKTOK_CLIENT_KEY(
+        "tiktok.clientKey", SettingGroup.TIKTOK, "Client key",
+        "The client key of your TikTok app.",
+    ),
+    TIKTOK_CLIENT_SECRET(
+        "tiktok.clientSecret", SettingGroup.TIKTOK, "Client secret",
+        "The client secret of your TikTok app.", secret = true,
+    ),
+
+    YOUTUBE_CLIENT_ID(
+        "youtube.clientId", SettingGroup.YOUTUBE, "OAuth client ID",
+        "A \"Web application\" OAuth client ID from Google Cloud.",
+    ),
+    YOUTUBE_CLIENT_SECRET(
+        "youtube.clientSecret", SettingGroup.YOUTUBE, "OAuth client secret",
+        "The matching client secret.", secret = true,
+    ),
+
+    ANTHROPIC_API_KEY(
+        "vision.anthropicApiKey", SettingGroup.VISION, "Anthropic API key",
+        "Used to read retention-curve screenshots. Optional: without it, import curves as points.",
+        secret = true,
+    ),
+    VISION_MODEL(
+        "vision.model", SettingGroup.VISION, "Model",
+        "The Claude model that reads the screenshots.", defaultValue = "claude-sonnet-5-5",
+    ),
+
+    CADENCE_MAX_POSTS_PER_DAY(
+        "publishing.maxPostsPerDay", SettingGroup.PUBLISHING, "Max posts per 24 h",
+        "Default cap per account over any rolling 24 hours. Bursts get accounts throttled silently.",
+        SettingType.INTEGER, defaultValue = "4",
+    ),
+    CADENCE_MIN_GAP_MINUTES(
+        "publishing.minGapMinutes", SettingGroup.PUBLISHING, "Min gap (minutes)",
+        "Default minimum time between two posts of the same account.",
+        SettingType.INTEGER, defaultValue = "90",
+    ),
+
+    METRICS_MAX_AGE_DAYS(
+        "monitoring.metricsMaxAgeDays", SettingGroup.MONITORING, "Track metrics for (days)",
+        "Snapshots are taken at H+1, H+2, H+6, H+24, D+3, D+7, then weekly until this age.",
+        SettingType.INTEGER, defaultValue = "90",
+    ),
+    COMMENTS_POLL_MINUTES(
+        "monitoring.commentsPollMinutes", SettingGroup.MONITORING, "Comment polling interval (minutes)",
+        "How often the comments of recent publications are fetched.",
+        SettingType.INTEGER, defaultValue = "10",
+    ),
+    COMMENTS_MAX_AGE_DAYS(
+        "monitoring.commentsMaxAgeDays", SettingGroup.MONITORING, "Poll comments for (days)",
+        "Publications older than this stop being polled for comments.",
+        SettingType.INTEGER, defaultValue = "30",
+    ),
+    THROTTLE_MIN_VIEWS_AT_H2(
+        "monitoring.throttleMinViewsAtH2", SettingGroup.MONITORING, "Throttle alert: views at H+2",
+        "Alert when a publication has fewer views than this two hours after going live.",
+        SettingType.INTEGER, defaultValue = "10",
+    ),
+    THROTTLE_STREAK_LENGTH(
+        "monitoring.throttleStreakLength", SettingGroup.MONITORING, "Throttle alert: streak length",
+        "Alert when this many latest publications of an account all sit under the account median / divisor.",
+        SettingType.INTEGER, defaultValue = "3",
+    ),
+    THROTTLE_MEDIAN_DIVISOR(
+        "monitoring.throttleMedianDivisor", SettingGroup.MONITORING, "Throttle alert: median divisor",
+        "See the streak length.",
+        SettingType.INTEGER, defaultValue = "10",
+    );
+
+    companion object {
+        fun fromKey(key: String): Setting? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** How a setting value is validated and rendered. */
+enum class SettingType { TEXT, URL, INTEGER }

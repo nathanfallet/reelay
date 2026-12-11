@@ -1,0 +1,44 @@
+# Local dev infrastructure for reelay: a MySQL database + RabbitMQ for the background jobs
+# (publishing, metric snapshots, comment polling, retries).
+# Bring it up before running the app:  docker compose up -d
+# RabbitMQ management UI: http://localhost:15673  (guest / guest)
+#
+# Host ports are shifted by one (3307, 5673, 15673) so reelay runs next to another local stack that
+# already holds the standard MySQL/RabbitMQ ports. application.conf defaults to these ports.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: reelay-mysql
+    command: [ "mysqld", "--mysql-native-password=ON" ]
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "1"
+      MYSQL_DATABASE: reelay
+    ports:
+      - "3307:3306"
+    volumes:
+      - reelay-mysql:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "127.0.0.1" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: reelay-rabbitmq
+    ports:
+      - "5673:5672"     # AMQP
+      - "15673:15672"   # management UI
+    volumes:
+      - reelay-rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  reelay-mysql:
+  reelay-rabbitmq:

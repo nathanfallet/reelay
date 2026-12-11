@@ -1,0 +1,19 @@
+package me.nathanfallet.reelay.infrastructure.messaging
+
+/** Topology + routing constants for the reelay message broker. */
+object Messaging {
+    const val EXCHANGE = "reelay"
+    const val QUEUE = "reelay-queue"
+
+    /** Publish one publication (a post on one account). */
+    const val ROUTING_PUBLISH = "publications.publish"
+
+    /** Capture a metric snapshot of one publication. */
+    const val ROUTING_SNAPSHOT = "publications.snapshot"
+
+    /** Fetch the new comments of one publication and run its comment triggers. */
+    const val ROUTING_COMMENTS = "publications.comments"
+
+    /** Refresh the OAuth tokens of one account before they expire. */
+    const val ROUTING_REFRESH_TOKENS = "accounts.refresh-tokens"
+}

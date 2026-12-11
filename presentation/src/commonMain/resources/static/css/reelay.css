@@ -1,0 +1,1095 @@
+:root {
+    /*
+     * Makes the browser render native form controls (checkboxes, selects, scrollbars) dark. Without
+     * it a checkbox stays a white box on the dark theme — `accent-color` only paints the checked
+     * state, not the empty one.
+     */
+    color-scheme: dark;
+
+    --bg: #0b0f14;
+    --panel: #121a22;
+    --panel-2: #0f161d;
+    --line: #1f2a35;
+    --text: #e6edf3;
+    --muted: #8b98a5;
+    --accent: #ff6b8b;
+    --accent-dim: #7a2a3d;
+    --chip: #16222c;
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Top bar */
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 28px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #0e151c, var(--bg));
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-name {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-size: 18px;
+}
+
+.brand-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+/* Reel glyph: a vertical frame with a play mark */
+.reel {
+    width: 16px;
+    height: 24px;
+    border-radius: 5px;
+    border: 1.5px solid var(--accent);
+    position: relative;
+}
+
+.reel::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 7px;
+    border-style: solid;
+    border-width: 4.5px 0 4.5px 7px;
+    border-color: transparent transparent transparent var(--accent);
+}
+
+.brand {
+    text-decoration: none;
+    color: inherit;
+}
+
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    padding: 7px 12px;
+    border-radius: 8px;
+}
+
+.nav a.active, .nav a:hover {
+    color: var(--text);
+    background: var(--panel);
+}
+
+.nav a.nav-cta {
+    color: #06251a;
+    background: var(--accent);
+    font-weight: 600;
+}
+
+.nav a.nav-cta:hover {
+    filter: brightness(1.08);
+    color: #06251a;
+}
+
+/* Add-keyword form */
+.add-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.in {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+}
+
+.in:focus {
+    outline: none;
+    border-color: var(--accent-dim);
+}
+
+.in-term {
+    flex: 1;
+    min-width: 220px;
+}
+
+.in-country {
+    width: 72px;
+    text-transform: uppercase;
+    font-family: var(--mono);
+}
+
+.btn {
+    background: var(--accent);
+    color: #06251a;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-weight: 600;
+    font-size: 14px;
+    font-family: inherit;
+    line-height: 1.25;
+    cursor: pointer;
+    /* Also used on <a> (e.g. the app page's "Découvrir des mots-clés"), which needs these. */
+    display: inline-block;
+    text-decoration: none;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.btn:hover {
+    filter: brightness(1.08);
+}
+
+.row-link {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.row-link:hover {
+    color: var(--accent);
+}
+
+.head-actions {
+    margin-top: 14px;
+}
+
+.back {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    display: inline-block;
+    margin-bottom: 10px;
+}
+
+.back:hover {
+    color: var(--text);
+}
+
+.page-head h1 strong, .lede strong {
+    color: var(--text);
+}
+
+.lede .chip {
+    margin-right: 6px;
+}
+
+/* Card headers + detail grid */
+.card-head {
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.detail-grid {
+    display: grid;
+    /* minmax(0, …) lets the columns shrink instead of overflowing — without it, long app names
+       and ids force the grid wider than its track and the content gets clipped. Bias width toward
+       the data-dense "Top des résultats" table. */
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 18px;
+}
+
+@media (max-width: 900px) {
+    .detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.col-rank {
+    width: 48px;
+}
+
+.pos {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--chip);
+    border: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #bfe9d5;
+}
+
+/* MCP page */
+.mcp-endpoint {
+    margin-bottom: 18px;
+}
+
+.code-row {
+    padding: 16px 18px;
+}
+
+.code {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 3px 8px;
+}
+
+.code.block {
+    display: block;
+    padding: 14px 16px;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 8px 0 0;
+    overflow-x: auto;
+}
+
+.steps {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.step {
+    display: flex;
+    gap: 0;
+}
+
+.step {
+    padding: 0;
+}
+
+.step .step-num {
+    flex: 0 0 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    border-right: 1px solid var(--line);
+    background: var(--panel-2);
+}
+
+.step .step-body {
+    padding: 16px 18px;
+    flex: 1;
+    min-width: 0;
+}
+
+.step-body h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+}
+
+.step-body p {
+    margin: 0;
+}
+
+/* Layout */
+.container {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 36px 32px 64px;
+}
+
+.page-head {
+    margin-bottom: 22px;
+}
+
+.page-head h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+}
+
+.lede {
+    margin: 0;
+    color: var(--muted);
+}
+
+/* Card */
+.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+/* Table */
+.kw-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.kw-table thead th {
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-weight: 600;
+    padding: 14px 18px;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--line);
+}
+
+.kw-table tbody td {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+}
+
+.kw-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.kw-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.term {
+    font-weight: 600;
+}
+
+.mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.mono-sm {
+    font-family: var(--mono);
+    font-size: 11px;
+}
+
+.app-subtitle {
+    font-size: 12px;
+    font-weight: 400;
+    font-style: italic;
+    margin-top: 2px;
+}
+
+.country {
+    font-family: var(--mono);
+    color: var(--muted);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: #bfe9d5;
+    background: var(--chip);
+    border: 1px solid var(--line);
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.col-pop {
+    width: 260px;
+}
+
+/* App coverage: summary stat cards */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+@media (max-width: 900px) {
+    .stat-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.stat {
+    padding: 16px 18px;
+}
+
+.stat-title {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.stat-main {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+}
+
+.stat-big {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.stat-side {
+    font-size: 13px;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+}
+
+.dist {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    height: 62px;
+}
+
+.dist-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    flex: 1;
+}
+
+.dist-n {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dist-bar {
+    width: 70%;
+    max-width: 34px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-dim));
+    border-radius: 4px 4px 0 0;
+}
+
+.dist-l {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.move {
+    display: flex;
+    gap: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+.move-up {
+    color: var(--accent);
+}
+
+.move-down {
+    color: #ff6b6b;
+}
+
+.move-flat {
+    color: var(--muted);
+}
+
+.move-bar {
+    display: flex;
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--panel-2);
+}
+
+.move-bar .up {
+    background: var(--accent);
+}
+
+.move-bar .down {
+    background: #ff6b6b;
+}
+
+.move-bar .flat {
+    background: var(--line);
+}
+
+/* App coverage: the big multi-line rank chart */
+.chart-card {
+    margin-bottom: 18px;
+}
+
+/* Same gap below the recommendations card as elsewhere on the page. */
+.recos-card {
+    margin-bottom: 18px;
+}
+
+.rank-chart {
+    position: relative;
+    padding: 14px 16px 10px;
+}
+
+.chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+}
+
+.chart-grid line {
+    stroke: var(--line);
+    stroke-width: 1;
+}
+
+.chart-axis {
+    fill: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+}
+
+.chart-series polyline {
+    fill: none;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.chart-hover {
+    stroke: var(--bg);
+    stroke-width: 2;
+    pointer-events: none;
+}
+
+.chart-tip {
+    position: absolute;
+    transform: translate(-50%, -130%);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 12px;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.chart-tip-k {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+}
+
+.chart-tip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.chart-tip-v {
+    font-family: var(--mono);
+    color: var(--muted);
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 4px 2px;
+}
+
+.chart-leg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+.chart-leg-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.chart-leg.off {
+    color: var(--muted);
+    text-decoration: line-through;
+    opacity: 0.6;
+}
+
+.chart-leg.off .chart-leg-dot {
+    background: var(--muted) !important;
+}
+
+/* Chart header controls (country select + Top-N / period segmented) + legend badge */
+.chart-head {
+    justify-content: space-between;
+}
+
+.chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.chart-select {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 4px 8px;
+    cursor: pointer;
+}
+
+.chart-seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--panel-2);
+}
+
+.chart-seg button {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--line);
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+.chart-seg button:first-child {
+    border-left: 0;
+}
+
+.chart-seg button.on {
+    color: var(--bg);
+    background: var(--accent);
+    font-weight: 600;
+}
+
+.chart-leg-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* Reusable sortable/filterable tables (js-table + /js/table.js) */
+.table-tools {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-2);
+}
+
+.table-search {
+    flex: 1;
+    min-width: 180px;
+}
+
+.table-filter {
+    cursor: pointer;
+}
+
+.th-sort {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.th-sort:hover {
+    color: var(--text);
+}
+
+.th-sort.sort-asc::after {
+    content: " ▲";
+    font-size: 9px;
+    color: var(--accent);
+}
+
+.th-sort.sort-desc::after {
+    content: " ▼";
+    font-size: 9px;
+    color: var(--accent);
+}
+
+/* Secondary button (a destructive-ish action next to the primary one) */
+.btn-ghost {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+}
+
+.btn-ghost:hover {
+    border-color: var(--muted);
+    filter: none;
+}
+
+/* Compact button, for the toolbars inside a card head */
+.btn-sm {
+    padding: 7px 14px;
+    font-size: 13px;
+}
+
+/* Actions pinned to the right of a .card-head */
+.card-head-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+
+/* A second .lede line carrying only chips — tighter than a prose paragraph. */
+.lede-stats {
+    margin-top: 10px;
+}
+
+/*
+ * Explanatory line under a free-standing form. It sits in the gap .add-form already leaves, so it
+ * pulls itself up rather than adding a second one.
+ */
+.form-hint {
+    margin: -8px 0 18px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.55;
+    max-width: 96ch;
+}
+
+/* Row-selection checkboxes (the candidate review list) */
+.col-check {
+    width: 46px;
+}
+
+.kw-table input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+/* A comma-separated market list needs more room than a single country code. */
+.in-countries {
+    width: 140px;
+    text-transform: uppercase;
+}
+
+/* App role pills: ours vs the competitors we watch */
+.role {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+.role-owned {
+    color: #06251a;
+    background: var(--accent);
+}
+
+.role-competitor {
+    color: var(--muted);
+    background: var(--panel-2);
+    border-color: var(--line);
+}
+
+/* Recommendations: opportunity verdict pills */
+.verdict {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+.verdict-yes {
+    color: #06251a;
+    background: var(--accent);
+}
+
+.verdict-yesbut {
+    color: #2a2000;
+    background: #f6c453;
+}
+
+.verdict-no {
+    color: #fff;
+    background: #ff6b6b;
+}
+
+.verdict-reserve {
+    color: var(--muted);
+    background: var(--panel-2);
+    border-color: var(--line);
+}
+
+.verdict-unknown {
+    color: var(--muted);
+    background: var(--panel-2);
+    border-color: var(--line);
+}
+
+.opp-why {
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+/* App coverage: rank pills + rank-history sparkline */
+.rank-pill {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    background: var(--panel-2);
+    white-space: nowrap;
+}
+
+.rank-pill.ranked {
+    color: #06251a;
+    background: var(--accent);
+    border-color: transparent;
+    font-weight: 600;
+}
+
+.col-spark {
+    width: 120px;
+}
+
+.spark {
+    width: 100px;
+    height: 24px;
+    display: block;
+}
+
+.spark polyline {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.col-when {
+    width: 150px;
+    white-space: nowrap;
+}
+
+/* Popularity bar */
+.bar {
+    position: relative;
+    height: 22px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    border-radius: 999px 0 0 999px;
+    min-width: 3px;
+}
+
+.bar-val {
+    position: absolute;
+    top: 0;
+    right: 10px;
+    line-height: 22px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+}
+
+/* Empty state */
+.empty {
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.empty-title {
+    margin: 0 0 6px;
+    font-weight: 600;
+}
+
+.footer {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px 32px 40px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+}
+
+/* ---- reelay additions ---- */
+
+.form-grid {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) 1fr;
+    gap: 14px 20px;
+    align-items: start;
+}
+
+.form-grid label {
+    font-weight: 600;
+    padding-top: 8px;
+}
+
+.form-grid .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.form-grid .in {
+    width: 100%;
+}
+
+.form-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 18px;
+}
+
+textarea.in {
+    min-height: 90px;
+    resize: vertical;
+    font-family: var(--sans);
+}
+
+.pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.pill-ok {
+    color: var(--accent);
+    border-color: var(--accent-dim);
+}
+
+.pill-warn {
+    color: #f5c451;
+    border-color: #6b5420;
+}
+
+.pill-bad {
+    color: #ff7a7a;
+    border-color: #6b2a2a;
+}
+
+.notice {
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    margin-bottom: 18px;
+}
+
+.notice-error {
+    border-color: #6b2a2a;
+    color: #ffb3b3;
+}
+
+.notice-ok {
+    border-color: var(--accent-dim);
+}
+
+.settings-group + .settings-group {
+    margin-top: 18px;
+}
+
+.login-card {
+    max-width: 420px;
+    margin: 60px auto;
+}
+
+.inline-form {
+    display: inline;
+}
