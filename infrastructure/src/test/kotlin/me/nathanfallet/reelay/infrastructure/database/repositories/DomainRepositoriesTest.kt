@@ -1,0 +1,140 @@
+package me.nathanfallet.reelay.infrastructure.database.repositories
+
+import kotlinx.coroutines.test.runTest
+import me.nathanfallet.reelay.domain.models.accounts.AccountStatus
+import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
+import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
+import me.nathanfallet.reelay.domain.models.comments.CommentReplyState
+import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
+import me.nathanfallet.reelay.domain.models.comments.RemoteComment
+import me.nathanfallet.reelay.domain.models.media.MediaAssetPayload
+import me.nathanfallet.reelay.domain.models.media.MediaKind
+import me.nathanfallet.reelay.domain.models.metrics.MetricValues
+import me.nathanfallet.reelay.domain.models.platforms.Platform
+import me.nathanfallet.reelay.domain.models.posts.PostOptions
+import me.nathanfallet.reelay.domain.models.posts.PostPayload
+import me.nathanfallet.reelay.domain.models.posts.TrialReelStrategy
+import me.nathanfallet.reelay.domain.models.publications.PublicationMethod
+import me.nathanfallet.reelay.domain.models.publications.PublicationState
+import me.nathanfallet.reelay.infrastructure.database.migratedH2
+import me.nathanfallet.reelay.infrastructure.database.tables.Accounts
+import me.nathanfallet.reelay.infrastructure.secrets.SecretCipher
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import kotlin.test.*
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+/** The repositories of the normalized model, on a migrated H2 (the same SQL as MySQL). */
+class DomainRepositoriesTest {
+
+    private val transactionManager = migratedH2()
+    private val cipher = SecretCipher(ByteArray(32) { 9 })
+    private val accounts = AccountsDatabaseRepository(transactionManager, cipher)
+    private val media = MediaAssetsDatabaseRepository(transactionManager)
+    private val posts = PostsDatabaseRepository(transactionManager)
+    private val publications = PublicationsDatabaseRepository(transactionManager)
+    private val snapshots = MetricSnapshotsDatabaseRepository(transactionManager)
+    private val comments = CommentsDatabaseRepository(transactionManager)
+    private val triggers = CommentTriggersDatabaseRepository(transactionManager)
+
+    private val t0 = Instant.parse("2026-12-01T10:00:00Z")
+    private val tokens = AccountTokens("secret-access-token", accessTokenExpiresAt = t0 + 1440.hours)
+
+    private suspend fun account() = accounts.upsertConnected(
+        Platform.INSTAGRAM,
+        ConnectedAccount("1784", "example_creator", "Example Creator", null, tokens),
+        nextTokenRefreshAt = t0 + 168.hours,
+    )
+
+    private suspend fun asset(sha: String) = media.create(
+        MediaAssetPayload(MediaKind.VIDEO, "$sha.mp4", "video/mp4", 10, sha, 12.5, 1080, 1920, "k/$sha")
+    )
+
+    @Test
+    fun `tokens are sealed at rest and reconnecting never duplicates an account`() = runTest {
+        val first = account()
+        accounts.updateStatus(first.id, AccountStatus.NEEDS_REAUTH, "expired")
+        val again = account()
+
+        assertEquals(first.id, again.id)
+        assertEquals(AccountStatus.CONNECTED, again.status)
+        assertEquals(tokens, accounts.getTokens(first.id))
+        val raw = transactionManager.transaction { Accounts.selectAll().single()[Accounts.tokens]!! }
+        assertFalse(raw.contains("secret-access-token"))
+    }
+
+    @Test
+    fun `a post keeps its media order and options, and media in use is known`() = runTest {
+        val a = asset("a")
+        val b = asset("b")
+        val unused = asset("c")
+        val post = posts.create(
+            PostPayload(
+                caption = "Hello", hashtags = listOf("one", "#two"), mediaIds = listOf(b.id, a.id),
+                options = PostOptions(aiGenerated = true, trialReel = TrialReelStrategy.MANUAL),
+            )
+        )
+
+        val read = posts.get(post.id)!!
+        assertEquals(listOf(b.id, a.id), read.mediaIds)
+        assertEquals(TrialReelStrategy.MANUAL, read.options.trialReel)
+        assertEquals("Hello\n\n#one #two", read.fullCaption)
+        assertTrue(posts.isMediaUsed(a.id))
+        assertFalse(posts.isMediaUsed(unused.id))
+
+        val updated = posts.update(post.id, PostPayload(caption = "Bye", mediaIds = listOf(a.id)))!!
+        assertEquals(listOf(a.id), updated.mediaIds)
+        assertFalse(posts.isMediaUsed(b.id))
+    }
+
+    @Test
+    fun `publications are found by effective time, transitioned once, and listed when due`() = runTest {
+        val account = account()
+        val post = posts.create(PostPayload(caption = "x", mediaIds = listOf(asset("d").id)))
+        val p1 = publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.SCHEDULED, t0)
+        val p2 = publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.SCHEDULED, t0 + 5.hours)
+        // Published later than planned: its live time counts, not its schedule.
+        publications.update(p2.copy(state = PublicationState.PUBLISHED, publishedAt = t0 + 30.hours))
+
+        val window = publications.listForAccountBetween(
+            account.id, t0 - 1.hours, t0 + 10.hours, setOf(PublicationState.SCHEDULED, PublicationState.PUBLISHED),
+        )
+        assertEquals(listOf(p1.id), window.map { it.id })
+
+        assertEquals(listOf(p1.id), publications.listDueForPublishing(t0 + 1.minutes, 10).map { it.id })
+        assertTrue(publications.transition(p1.id, setOf(PublicationState.SCHEDULED), PublicationState.QUEUED, t0))
+        assertFalse(publications.transition(p1.id, setOf(PublicationState.SCHEDULED), PublicationState.QUEUED, t0))
+        assertTrue(publications.listDueForPublishing(t0 + 1.minutes, 10).isEmpty())
+
+        publications.setNextSnapshot(p2.id, t0 + 31.hours, snapshotCount = 1)
+        assertEquals(listOf(p2.id), publications.listDueForSnapshot(t0 + 32.hours, 10).map { it.id })
+        snapshots.create(p2.id, t0 + 31.hours, 60, "H1", MetricValues(views = 5, reach = null))
+        snapshots.create(p2.id, t0 + 32.hours, 120, "H2", MetricValues(views = 9))
+        val latest = snapshots.latestByPublications(listOf(p2.id))[p2.id]!!
+        assertEquals(9, latest.values.views)
+        assertNull(snapshots.listByPublication(p2.id).first().values.reach)
+    }
+
+    @Test
+    fun `comments are inserted once, and a trigger fires once per person per post`() = runTest {
+        val account = account()
+        val post = posts.create(PostPayload(caption = "x", mediaIds = listOf(asset("e").id)))
+        val publication = publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.PUBLISHED, t0)
+        val remote = RemoteComment("c1", null, "u1", "fan", "LINK please", t0, null)
+
+        val inserted = comments.insertNew(publication.id, account.id, listOf(remote), t0) { CommentReplyState.UNANSWERED }
+        val again = comments.insertNew(publication.id, account.id, listOf(remote), t0) { CommentReplyState.UNANSWERED }
+        assertEquals(1, inserted.size)
+        assertTrue(again.isEmpty())
+        assertEquals(1L, comments.count(setOf(CommentReplyState.UNANSWERED)))
+
+        val trigger = triggers.create(CommentTriggerPayload(post.id, "link", "Here it is"))
+        val first = triggers.reserveDelivery(trigger.id, post.id, publication.id, inserted.single().id, "u1", "fan", false, t0)
+        val second = triggers.reserveDelivery(trigger.id, post.id, publication.id, inserted.single().id, "u1", "fan", false, t0)
+        assertNotNull(first)
+        assertNull(second)
+        assertEquals(1, triggers.listDeliveries(post.id, 10, 0).size)
+    }
+
+}

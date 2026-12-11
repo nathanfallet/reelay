@@ -1,0 +1,75 @@
+package me.nathanfallet.reelay.domain.models.comments
+
+import kotlinx.serialization.Serializable
+import kotlin.time.Instant
+
+/**
+ * A comment fetched from a publication. Every comment of every polled publication is kept, whether or
+ * not a trigger matches it, so the humans (and agents) can answer them. [replyState] is reelay's view:
+ * the platforms do not say whether a comment was "answered".
+ */
+@Serializable
+data class Comment(
+    val id: Long,
+    val publicationId: Long,
+    val accountId: Long,
+    val remoteId: String,
+    val parentRemoteId: String?,
+    val authorRemoteId: String?,
+    val authorUsername: String?,
+    val text: String,
+    val postedAt: Instant,
+    val likeCount: Long?,
+    val replyState: CommentReplyState,
+    val fetchedAt: Instant,
+    val updatedAt: Instant,
+)
+
+/** Whether a comment still needs an answer. */
+@Serializable
+enum class CommentReplyState {
+    /** Nobody answered yet. */
+    UNANSWERED,
+
+    /** Answered from reelay (publicly or by DM), or by the account itself in the thread. */
+    REPLIED,
+
+    /** Marked as needing no answer. */
+    IGNORED,
+
+    /** Written by the account itself: never needs an answer. */
+    OWN,
+}
+
+/** A comment as an adapter reads it from the platform. */
+data class RemoteComment(
+    val remoteId: String,
+    val parentRemoteId: String?,
+    val authorRemoteId: String?,
+    val authorUsername: String?,
+    val text: String,
+    val postedAt: Instant,
+    val likeCount: Long?,
+)
+
+/** Something reelay sent in answer to a comment: a public reply, or a private reply (DM). */
+@Serializable
+data class CommentReply(
+    val id: Long,
+    val commentId: Long,
+    val publicationId: Long,
+    val kind: ReplyKind,
+    val text: String,
+    /** Set when a comment trigger sent it, null for a reply written by a human or an agent. */
+    val triggerId: Long?,
+    val status: DeliveryStatus,
+    val remoteId: String?,
+    val error: String?,
+    val createdAt: Instant,
+)
+
+@Serializable
+enum class ReplyKind { PUBLIC, PRIVATE_DM }
+
+@Serializable
+enum class DeliveryStatus { PENDING, SENT, FAILED }

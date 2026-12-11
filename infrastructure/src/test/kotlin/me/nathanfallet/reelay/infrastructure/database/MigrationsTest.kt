@@ -22,7 +22,20 @@ class MigrationsTest {
 
     // Every table in `database.tables` — a new one belongs here too.
     private val tables = arrayOf(
+        Accounts,
+        Alerts,
+        CommentReplies,
+        Comments,
+        CommentTriggers,
+        MediaAssets,
+        MetricSnapshots,
+        OAuthStates,
+        PostMedia,
+        Posts,
+        Publications,
+        RetentionCurves,
         Settings,
+        TriggerDeliveries,
     )
 
     @Test

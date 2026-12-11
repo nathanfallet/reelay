@@ -6,11 +6,17 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import me.nathanfallet.reelay.api.Serialization
-import me.nathanfallet.reelay.domain.repositories.SettingsRepository
+import me.nathanfallet.reelay.domain.repositories.*
 import me.nathanfallet.reelay.domain.services.HealthService
+import me.nathanfallet.reelay.domain.services.MediaLinks
+import me.nathanfallet.reelay.domain.services.MediaSources
+import me.nathanfallet.reelay.domain.services.MediaStorage
 import me.nathanfallet.reelay.infrastructure.database.*
-import me.nathanfallet.reelay.infrastructure.database.repositories.SettingsDatabaseRepository
+import me.nathanfallet.reelay.infrastructure.database.repositories.*
 import me.nathanfallet.reelay.infrastructure.health.InfrastructureHealthService
+import me.nathanfallet.reelay.infrastructure.media.HttpMediaSources
+import me.nathanfallet.reelay.infrastructure.media.LocalMediaStorage
+import me.nathanfallet.reelay.infrastructure.media.SignedMediaLinks
 import me.nathanfallet.reelay.infrastructure.messaging.MessageBroker
 import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQFactory
 import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQFactoryImpl
@@ -18,6 +24,7 @@ import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQMessageBroker
 import me.nathanfallet.reelay.infrastructure.messaging.handlers.JobsHandler
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactory
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactoryImpl
+import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKey
 import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKeyLoader
 import me.nathanfallet.reelay.infrastructure.secrets.SecretCipher
 import org.koin.core.module.Module
@@ -62,13 +69,14 @@ val Application.infrastructureModule: Module
 
             // Secrets: the key comes from the environment (or a generated local file), never the database.
             single {
-                SecretCipher(
+                EncryptionKey(
                     EncryptionKeyLoader.load(
                         configuredKey = config.property("security.encryptionKey").getString(),
                         keyFile = config.property("security.keyFile").getString(),
                     )
                 )
             }
+            single { SecretCipher(get<EncryptionKey>().bytes) }
 
             single<HealthService> {
                 InfrastructureHealthService(
@@ -100,7 +108,23 @@ val Application.infrastructureModule: Module
                 }
             }
 
+            // Media: files on local disk, served to the platforms through signed expiring links
+            single<MediaStorage> { LocalMediaStorage(config.property("storage.directory").getString()) }
+            single<MediaLinks> { SignedMediaLinks(get<EncryptionKey>().bytes, get()) }
+            single<MediaSources> { HttpMediaSources(get()) }
+
             // Repositories
             single<SettingsRepository> { SettingsDatabaseRepository(get(), get()) }
+            single<AccountsRepository> { AccountsDatabaseRepository(get(), get()) }
+            single<OAuthStatesRepository> { OAuthStatesDatabaseRepository(get()) }
+            single<MediaAssetsRepository> { MediaAssetsDatabaseRepository(get()) }
+            single<PostsRepository> { PostsDatabaseRepository(get()) }
+            single<PublicationsRepository> { PublicationsDatabaseRepository(get()) }
+            single<MetricSnapshotsRepository> { MetricSnapshotsDatabaseRepository(get()) }
+            single<RetentionCurvesRepository> { RetentionCurvesDatabaseRepository(get()) }
+            single<CommentsRepository> { CommentsDatabaseRepository(get()) }
+            single<CommentRepliesRepository> { CommentRepliesDatabaseRepository(get()) }
+            single<CommentTriggersRepository> { CommentTriggersDatabaseRepository(get()) }
+            single<AlertsRepository> { AlertsDatabaseRepository(get()) }
         }
     }

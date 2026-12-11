@@ -1,0 +1,110 @@
+package me.nathanfallet.reelay.domain.services.platforms
+
+import me.nathanfallet.reelay.domain.models.accounts.Account
+import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
+import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
+import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
+import me.nathanfallet.reelay.domain.models.comments.RemoteComment
+import me.nathanfallet.reelay.domain.models.metrics.MetricValues
+import me.nathanfallet.reelay.domain.models.metrics.RetentionPoint
+import me.nathanfallet.reelay.domain.models.platforms.Capability
+import me.nathanfallet.reelay.domain.models.platforms.Platform
+import me.nathanfallet.reelay.domain.models.platforms.PlatformException
+import me.nathanfallet.reelay.domain.models.publications.Publication
+import me.nathanfallet.reelay.domain.models.publications.PublicationMethod
+import me.nathanfallet.reelay.domain.models.publications.PublishOutcome
+import me.nathanfallet.reelay.domain.models.publications.PublishRequest
+import kotlin.time.Instant
+
+/**
+ * Translates one platform's API to reelay's normalized model, and back. Everything platform-specific
+ * lives behind it: OAuth, token refresh, endpoints, field names, quotas and rate limits.
+ *
+ * An adapter declares its [capabilities]; the use cases check them before calling (see
+ * [PlatformAdapters.require]), and the defaults below throw [PlatformException.Unsupported] for
+ * everything not overridden. Errors come out as [PlatformException]s, never as raw HTTP failures, and
+ * never with a token in the message.
+ */
+interface PlatformAdapter {
+
+    val platform: Platform
+
+    val capabilities: Set<Capability>
+
+    /** How this adapter publishes: by the API, or as a draft in the creator's inbox. */
+    val publicationMethod: PublicationMethod
+
+    /** Whether the platform's app credentials are set (otherwise the Connect button explains what to configure). */
+    suspend fun isConfigured(): Boolean
+
+    // ---- Authorization ----
+
+    /** The URL to send the browser to, for [redirectUri] and the anti-CSRF [state]. */
+    suspend fun authorizationRequest(redirectUri: String, state: String): AuthorizationRequest
+
+    /** Exchanges the callback's [code] for long-lived tokens, and reads who the account is. */
+    suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): ConnectedAccount
+
+    /**
+     * Renews [tokens] before they expire. Returns the new tokens (a platform may rotate the refresh
+     * token too). Throws [PlatformException.AuthExpired] when the account must be reconnected.
+     */
+    suspend fun refreshTokens(account: Account, tokens: AccountTokens): AccountTokens
+
+    /** When [tokens] should next be refreshed, null when they never need it. */
+    fun nextTokenRefresh(tokens: AccountTokens, now: Instant): Instant?
+
+    // ---- Publishing ----
+
+    /**
+     * Publishes (or resumes publishing, from [PublishRequest.progress]) a post on [account]. A platform
+     * that processes media asynchronously answers [PublishOutcome.InProgress] and is called again.
+     */
+    suspend fun publish(account: Account, tokens: AccountTokens, request: PublishRequest): PublishOutcome =
+        throw PlatformException.Unsupported(platform, Capability.PUBLISH_VIDEO)
+
+    /**
+     * Resolves a publication registered by hand (a URL or id pasted by a human) to its remote id and
+     * canonical URL, so it can be measured like the others.
+     */
+    suspend fun resolveManualPublication(account: Account, tokens: AccountTokens, reference: String): ResolvedPublication =
+        throw PlatformException.Unsupported(platform, Capability.METRICS)
+
+    suspend fun deletePost(account: Account, tokens: AccountTokens, publication: Publication): Unit =
+        throw PlatformException.Unsupported(platform, Capability.DELETE_POST)
+
+    // ---- Measuring ----
+
+    suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication): MetricValues =
+        throw PlatformException.Unsupported(platform, Capability.METRICS)
+
+    /** The retention curve as the platform gives it (raw points), null when it has none yet. */
+    suspend fun fetchRetention(
+        account: Account,
+        tokens: AccountTokens,
+        publication: Publication,
+        durationSeconds: Double,
+    ): List<RetentionPoint>? = throw PlatformException.Unsupported(platform, Capability.RETENTION_CURVE)
+
+    // ---- Comments ----
+
+    /** The comments of a publication (replies included, with their parent id), newest first. */
+    suspend fun fetchComments(account: Account, tokens: AccountTokens, publication: Publication): List<RemoteComment> =
+        throw PlatformException.Unsupported(platform, Capability.READ_COMMENTS)
+
+    /** Answers a comment publicly. Returns the reply's remote id. */
+    suspend fun replyToComment(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String =
+        throw PlatformException.Unsupported(platform, Capability.REPLY_TO_COMMENT)
+
+    /** Sends a private reply (a DM tied to the comment). Returns the message's remote id. */
+    suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String =
+        throw PlatformException.Unsupported(platform, Capability.PRIVATE_REPLY)
+
+}
+
+/** A manual publication once the platform has recognized it. */
+data class ResolvedPublication(
+    val remoteId: String,
+    val remoteUrl: String?,
+    val publishedAt: Instant?,
+)
