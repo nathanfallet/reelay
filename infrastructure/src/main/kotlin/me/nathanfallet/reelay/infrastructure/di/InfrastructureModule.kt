@@ -2,6 +2,7 @@ package me.nathanfallet.reelay.infrastructure.di
 
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
+import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -10,6 +11,8 @@ import me.nathanfallet.reelay.domain.repositories.*
 import me.nathanfallet.reelay.domain.services.HealthService
 import me.nathanfallet.reelay.domain.services.JobQueue
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapters
+import me.nathanfallet.reelay.domain.usecases.accounts.DispatchDueTokenRefreshesUseCase
+import me.nathanfallet.reelay.domain.usecases.accounts.RefreshAccountTokensUseCase
 import me.nathanfallet.reelay.domain.usecases.publications.DispatchDuePublicationsUseCase
 import me.nathanfallet.reelay.domain.usecases.publications.PublishPublicationUseCase
 import me.nathanfallet.reelay.domain.services.MediaLinks
@@ -30,6 +33,7 @@ import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQMessageBroker
 import me.nathanfallet.reelay.infrastructure.messaging.handlers.JobsHandler
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactory
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactoryImpl
+import me.nathanfallet.reelay.infrastructure.platforms.instagram.InstagramAdapter
 import me.nathanfallet.reelay.infrastructure.scheduling.Scheduler
 import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKey
 import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKeyLoader
@@ -111,6 +115,7 @@ val Application.infrastructureModule: Module
                 JobsHandler(
                     mapOf(
                         Messaging.ROUTING_PUBLISH to { body -> get<PublishPublicationUseCase>()(body.trim().toLong()) },
+                        Messaging.ROUTING_REFRESH_TOKENS to { body -> get<RefreshAccountTokensUseCase>()(body.trim().toLong()) },
                     )
                 )
             }
@@ -118,17 +123,29 @@ val Application.infrastructureModule: Module
                 Scheduler(
                     mapOf(
                         "publications" to { get<DispatchDuePublicationsUseCase>()() },
+                        "tokens" to { get<DispatchDueTokenRefreshesUseCase>()() },
                     )
                 )
             }
 
             // Platforms: one adapter per platform, each declaring its capabilities
-            single { PlatformAdapters(emptyList()) }
+            single {
+                PlatformAdapters(
+                    listOf(
+                        InstagramAdapter(get(), get()),
+                    )
+                )
+            }
 
             // Outbound HTTP, shared by the platform adapters
             single {
                 HttpClient(CIO) {
                     install(ContentNegotiation) { json(Serialization.json) }
+                    install(HttpTimeout) {
+                        connectTimeoutMillis = 15_000
+                        // Long enough for a chunk of a video upload.
+                        requestTimeoutMillis = 300_000
+                    }
                 }
             }
 

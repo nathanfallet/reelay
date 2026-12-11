@@ -16,6 +16,7 @@ import me.nathanfallet.reelay.infrastructure.scheduling.Scheduler
 import org.koin.ktor.ext.get
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Boots the real `module()` — every Koin binding, every plugin, every route — on an in-memory H2.
@@ -56,6 +57,36 @@ class ApplicationTest {
             get<Scheduler>()
         }
         startApplication()
+    }
+
+    @Test
+    fun aForgedMediaLinkIsNotFound() = testApplication {
+        environment {
+            config = ApplicationConfig("application.test.conf")
+        }
+        application {
+            module()
+        }
+
+        assertEquals(HttpStatusCode.NotFound, client.get("/media-files/1/9999999999/forged/video.mp4").status)
+    }
+
+    @Test
+    fun connectingAnUnconfiguredPlatformExplainsWhatToSet() = testApplication {
+        environment {
+            config = ApplicationConfig("application.test.conf")
+        }
+        application {
+            module()
+        }
+        val noRedirects = createClient { followRedirects = false }
+
+        val response = noRedirects.get("/accounts/connect/instagram")
+
+        assertEquals(HttpStatusCode.Found, response.status)
+        val location = response.headers[HttpHeaders.Location].orEmpty()
+        assertTrue(location.startsWith("/accounts?error="), location)
+        assertTrue(location.contains("Settings"), location)
     }
 
 }

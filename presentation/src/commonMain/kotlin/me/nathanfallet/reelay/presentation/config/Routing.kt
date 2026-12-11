@@ -7,8 +7,10 @@ import io.ktor.server.plugins.cors.routing.*
 import io.ktor.server.resources.*
 import io.ktor.server.routing.*
 import me.nathanfallet.reelay.presentation.routes.health.healthRoutes
+import me.nathanfallet.reelay.presentation.routes.media.mediaFileRoutes
 import me.nathanfallet.reelay.presentation.routes.settings.settingsRoutes
 import me.nathanfallet.reelay.presentation.routes.web.loginWebRoutes
+import me.nathanfallet.reelay.presentation.routes.web.oAuthWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.settingsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.webRoutes
 import org.koin.ktor.ext.get
@@ -32,6 +34,9 @@ fun Application.configureRouting() {
         // Probe, which must answer without any authentication
         healthRoutes(get())
 
+        // Signed media links, fetched by the platforms (Instagram downloads what it publishes)
+        mediaFileRoutes(get())
+
         // JSON API
         settingsRoutes(get())
 
@@ -39,6 +44,7 @@ fun Application.configureRouting() {
         loginWebRoutes(accessToken)
         webRoutes(get())
         settingsWebRoutes(get())
+        oAuthWebRoutes(get())
         staticResources("", "static")
     }
 }

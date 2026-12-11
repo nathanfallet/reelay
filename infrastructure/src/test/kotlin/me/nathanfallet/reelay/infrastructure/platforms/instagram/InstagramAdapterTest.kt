@@ -1,0 +1,308 @@
+package me.nathanfallet.reelay.infrastructure.platforms.instagram
+
+import io.ktor.client.*
+import io.ktor.client.engine.mock.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.http.*
+import io.ktor.http.content.*
+import io.ktor.utils.io.*
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.*
+import me.nathanfallet.reelay.domain.models.accounts.*
+import me.nathanfallet.reelay.domain.models.media.MediaAsset
+import me.nathanfallet.reelay.domain.models.media.MediaKind
+import me.nathanfallet.reelay.domain.models.platforms.Platform
+import me.nathanfallet.reelay.domain.models.platforms.PlatformException
+import me.nathanfallet.reelay.domain.models.posts.Post
+import me.nathanfallet.reelay.domain.models.posts.PostOptions
+import me.nathanfallet.reelay.domain.models.posts.TrialReelStrategy
+import me.nathanfallet.reelay.domain.models.publications.*
+import me.nathanfallet.reelay.domain.models.settings.Setting
+import me.nathanfallet.reelay.domain.repositories.SettingsRepository
+import me.nathanfallet.reelay.domain.services.RuntimeSettings
+import kotlin.test.*
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+/** The Instagram adapter against a scripted Graph API: what it sends, and how it reads the answers. */
+class InstagramAdapterTest {
+
+    private val now = Instant.parse("2026-12-01T10:00:00Z")
+    private val clock = object : Clock {
+        override fun now() = now
+    }
+
+    private class Settings(private val values: Map<Setting, String>) : SettingsRepository {
+        override suspend fun get(setting: Setting) = values[setting]
+        override suspend fun storedKeys() = values.keys
+        override suspend fun set(setting: Setting, value: String?) = Unit
+    }
+
+    /** A recorded request: method, path, query and form/JSON body. */
+    data class Call(val method: HttpMethod, val path: String, val query: Parameters, val body: String, val authorization: String?)
+
+    private val calls = mutableListOf<Call>()
+    private val responses = ArrayDeque<Pair<(Call) -> Boolean, MockRequestHandleScope.(Call) -> HttpResponseData>>()
+
+    private fun on(method: HttpMethod, path: String, respond: MockRequestHandleScope.(Call) -> HttpResponseData) {
+        responses += ({ c: Call -> c.method == method && c.path == path } to respond)
+    }
+
+    private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK, headers: Headers = Headers.Empty) =
+        respond(body, status, Headers.build {
+            appendAll(headers)
+            append(HttpHeaders.ContentType, "application/json")
+        })
+
+    private val engine = MockEngine { request ->
+        val body = when (val content = request.body) {
+            is TextContent -> content.text
+            is FormDataContent -> content.formData.formUrlEncode()
+            is OutgoingContent.ByteArrayContent -> content.bytes().decodeToString()
+            else -> ""
+        }
+        val call = Call(request.method, request.url.encodedPath, request.url.parameters, body, request.headers[HttpHeaders.Authorization])
+        calls += call
+        val index = responses.indexOfFirst { it.first(call) }
+        check(index >= 0) { "Unexpected call ${call.method.value} ${call.path}" }
+        responses.removeAt(index).second(this, call)
+    }
+
+    private val adapter = run {
+        val httpClient = HttpClient(engine)
+        val settings = RuntimeSettings(
+            Settings(mapOf(Setting.INSTAGRAM_APP_ID to "app-id", Setting.INSTAGRAM_APP_SECRET to "app-secret"))
+        )
+        InstagramAdapter(httpClient, settings, InstagramGraph(httpClient, settings), clock)
+    }
+
+    private val account = Account(
+        1, Platform.INSTAGRAM, "1784", "creator", null, null, AccountStatus.CONNECTED, null, null, null, null, null, now, now,
+    )
+    private val tokens = AccountTokens("secret-token")
+
+    private fun asset(id: Long, kind: MediaKind = MediaKind.VIDEO) = MediaAsset(
+        id, kind, "f$id", if (kind == MediaKind.VIDEO) "video/mp4" else "image/jpeg", 1000, "sha$id", 20.0, 1080, 1920, "k$id", now,
+    )
+
+    private fun request(media: List<MediaAsset>, options: PostOptions = PostOptions(), progress: String? = null): PublishRequest {
+        val post = Post(1, null, "Hello", listOf("reels"), media.map { it.id }, null, 1500, options, null, now, now)
+        val publication = Publication(
+            1, 1, 1, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.PUBLISHING, now,
+            null, null, null, null, 0, null, progress, 0, null, null, now, now,
+        )
+        return PublishRequest(post, publication, media.map { PublishMedia(it, "https://reelay.example/media-files/${it.id}") }, null, progress)
+    }
+
+    @Test
+    fun `connecting exchanges the code for a long-lived token and reads the profile`() = runTest {
+        on(HttpMethod.Post, "/oauth/access_token") { json("""{"data":[{"access_token":"short","user_id":"1784","permissions":"instagram_business_basic,instagram_business_content_publish"}]}""") }
+        on(HttpMethod.Get, "/access_token") { json("""{"access_token":"long","token_type":"bearer","expires_in":5184000}""") }
+        on(HttpMethod.Get, "/v27.0/me") { json("""{"user_id":"1784","username":"creator","name":"Creator","id":"999"}""") }
+
+        val connected = adapter.completeAuthorization("the-code#_", "https://reelay.example/oauth/instagram/callback", null)
+
+        assertEquals("1784", connected.remoteId)
+        assertEquals("creator", connected.username)
+        assertEquals("long", connected.tokens.accessToken)
+        assertEquals(Instant.parse("2027-01-30T10:00:00Z"), connected.tokens.accessTokenExpiresAt)
+        assertEquals(listOf("instagram_business_basic", "instagram_business_content_publish"), connected.tokens.scopes)
+        assertTrue(calls[0].body.contains("code=the-code&") || calls[0].body.endsWith("code=the-code"), "the trailing #_ is stripped")
+        assertEquals("ig_exchange_token", calls[1].query["grant_type"])
+        assertEquals("Bearer long", calls[2].authorization)
+    }
+
+    @Test
+    fun `the authorization URL asks for every scope reelay uses`() = runTest {
+        val url = Url(adapter.authorizationRequest("https://reelay.example/oauth/instagram/callback", "xyz").url)
+
+        assertEquals("www.instagram.com", url.host)
+        assertEquals("app-id", url.parameters["client_id"])
+        assertEquals("xyz", url.parameters["state"])
+        assertEquals(InstagramAdapter.SCOPES.joinToString(","), url.parameters["scope"])
+    }
+
+    @Test
+    fun `a reel is a container with its options, polled until ready, then published`() = runTest {
+        on(HttpMethod.Post, "/v27.0/me/media") { json("""{"id":"container-1"}""") }
+        val options = PostOptions(aiGenerated = true, trialReel = TrialReelStrategy.SS_PERFORMANCE, shareToFeed = false)
+
+        val created = adapter.publish(account, tokens, request(listOf(asset(1)), options)) as PublishOutcome.InProgress
+
+        val form = parseQueryString(calls.single().body)
+        assertEquals("REELS", form["media_type"])
+        assertEquals("https://reelay.example/media-files/1", form["video_url"])
+        assertEquals("Hello\n\n#reels", form["caption"])
+        assertEquals("false", form["share_to_feed"])
+        assertEquals("1500", form["thumb_offset"])
+        assertEquals("""{"graduation_strategy":"SS_PERFORMANCE"}""", form["trial_params"])
+        assertEquals("true", form["is_ai_generated"])
+
+        on(HttpMethod.Get, "/v27.0/container-1") { json("""{"status_code":"IN_PROGRESS"}""") }
+        val waiting = adapter.publish(account, tokens, request(listOf(asset(1)), options, created.progress))
+        assertIs<PublishOutcome.InProgress>(waiting)
+
+        on(HttpMethod.Get, "/v27.0/container-1") { json("""{"status_code":"FINISHED"}""") }
+        on(HttpMethod.Post, "/v27.0/me/media_publish") { json("""{"id":"media-1"}""") }
+        on(HttpMethod.Get, "/v27.0/media-1") { json("""{"permalink":"https://www.instagram.com/reel/ABC/","timestamp":"2026-12-01T10:05:00+0000"}""") }
+        val published = adapter.publish(account, tokens, request(listOf(asset(1)), options, created.progress))
+
+        assertEquals(PublishOutcome.Published("media-1", "https://www.instagram.com/reel/ABC/", Instant.parse("2026-12-01T10:05:00Z")), published)
+        assertEquals("creation_id=container-1", calls.first { it.path.endsWith("media_publish") }.body)
+    }
+
+    @Test
+    fun `a carousel creates its items, waits for them, then creates the parent`() = runTest {
+        on(HttpMethod.Post, "/v27.0/me/media") { json("""{"id":"child-1"}""") }
+        on(HttpMethod.Post, "/v27.0/me/media") { json("""{"id":"child-2"}""") }
+        val media = listOf(asset(1, MediaKind.IMAGE), asset(2))
+
+        val step1 = adapter.publish(account, tokens, request(media)) as PublishOutcome.InProgress
+        val image = parseQueryString(calls[0].body)
+        val video = parseQueryString(calls[1].body)
+        assertEquals("true", image["is_carousel_item"])
+        assertEquals("https://reelay.example/media-files/1", image["image_url"])
+        assertEquals("VIDEO", video["media_type"])
+
+        on(HttpMethod.Get, "/v27.0/child-1") { json("""{"status_code":"FINISHED"}""") }
+        on(HttpMethod.Get, "/v27.0/child-2") { json("""{"status_code":"FINISHED"}""") }
+        on(HttpMethod.Post, "/v27.0/me/media") { json("""{"id":"parent"}""") }
+        val step2 = adapter.publish(account, tokens, request(media, progress = step1.progress)) as PublishOutcome.InProgress
+
+        val parent = parseQueryString(calls.last().body)
+        assertEquals("CAROUSEL", parent["media_type"])
+        assertEquals("child-1,child-2", parent["children"])
+        assertTrue(step2.progress.contains("parent"))
+    }
+
+    @Test
+    fun `a container in error fails with Instagram's reason`() = runTest {
+        on(HttpMethod.Get, "/v27.0/container-1") { json("""{"status_code":"ERROR","status":"Error: Media format not supported 2207026"}""") }
+
+        val error = assertFailsWith<PlatformException.Rejected> {
+            adapter.publish(account, tokens, request(listOf(asset(1)), progress = """{"container":"container-1"}"""))
+        }
+
+        assertTrue(error.message!!.contains("2207026"))
+    }
+
+    @Test
+    fun `errors are classified, with the wait Meta announces`() = runTest {
+        on(HttpMethod.Get, "/v27.0/m1") {
+            json(
+                """{"error":{"message":"Application request limit reached","code":80002}}""",
+                HttpStatusCode.BadRequest,
+                headersOf("X-Business-Use-Case-Usage", """{"1784":[{"type":"instagram","call_count":100,"estimated_time_to_regain_access":7}]}"""),
+            )
+        }
+        on(HttpMethod.Get, "/v27.0/m2") { json("""{"error":{"message":"Error validating access token","code":190}}""", HttpStatusCode.BadRequest) }
+        on(HttpMethod.Get, "/v27.0/m3") { json("""{"error":{"message":"Please retry","code":2,"is_transient":true}}""", HttpStatusCode.InternalServerError) }
+        fun publication(id: String) = request(listOf(asset(1))).publication.copy(remoteId = id)
+
+        val limited = assertFailsWith<PlatformException.RateLimited> { adapter.fetchMetrics(account, tokens, publication("m1")) }
+        assertEquals(7.minutes, limited.retryAfter)
+        assertFailsWith<PlatformException.AuthExpired> { adapter.fetchMetrics(account, tokens, publication("m2")) }
+        assertFailsWith<PlatformException.Transient> { adapter.fetchMetrics(account, tokens, publication("m3")) }
+    }
+
+    @Test
+    fun `a network failure never exposes the request URL or the token`() = runTest {
+        val failing = HttpClient(MockEngine { throw java.io.IOException("connect to https://graph.instagram.com/?access_token=secret-token failed") })
+        val settings = RuntimeSettings(Settings(emptyMap()))
+        val offline = InstagramAdapter(failing, settings, InstagramGraph(failing, settings), clock)
+
+        val error = assertFailsWith<PlatformException.Transient> {
+            offline.replyToComment(account, tokens, "c1", "Thanks!")
+        }
+
+        assertFalse(error.message!!.contains("secret-token"))
+    }
+
+    @Test
+    fun `insights map units, and a metric without data stays unknown`() = runTest {
+        on(HttpMethod.Get, "/v27.0/media-1") { json("""{"media_type":"VIDEO","like_count":12,"comments_count":3}""") }
+        on(HttpMethod.Get, "/v27.0/media-1/insights") {
+            json(
+                """{"data":[
+                    {"name":"views","period":"lifetime","values":[{"value":1500}]},
+                    {"name":"reach","period":"lifetime","values":[{"value":1200}]},
+                    {"name":"ig_reels_avg_watch_time","values":[{"value":4200}]},
+                    {"name":"reels_skip_rate","total_value":{"value":35.5}}
+                ]}"""
+            )
+        }
+
+        val metrics = adapter.fetchMetrics(account, tokens, request(listOf(asset(1))).publication.copy(remoteId = "media-1"))
+
+        assertEquals(1500, metrics.views)
+        assertEquals(1200, metrics.reach)
+        assertEquals(4.2, metrics.averageWatchTimeSeconds)
+        assertEquals(0.355, metrics.skipRate)
+        assertEquals(12, metrics.likes, "falls back on the media's own counters")
+        assertNull(metrics.shares, "no data is unknown, not zero")
+        assertEquals(InstagramAdapter.REEL_METRICS.joinToString(","), calls[1].query["metric"])
+    }
+
+    @Test
+    fun `a refused batch of insights is asked metric by metric`() = runTest {
+        on(HttpMethod.Get, "/v27.0/media-1") { json("""{"media_type":"CAROUSEL_ALBUM"}""") }
+        on(HttpMethod.Get, "/v27.0/media-1/insights") { json("""{"error":{"message":"metric not supported","code":100}}""", HttpStatusCode.BadRequest) }
+        InstagramAdapter.CAROUSEL_METRICS.forEach { name ->
+            on(HttpMethod.Get, "/v27.0/media-1/insights") {
+                if (name == "views") json("""{"data":[{"name":"views","values":[{"value":42}]}]}""")
+                else json("""{"error":{"message":"metric not supported","code":100}}""", HttpStatusCode.BadRequest)
+            }
+        }
+
+        val metrics = adapter.fetchMetrics(account, tokens, request(listOf(asset(1))).publication.copy(remoteId = "media-1"))
+
+        assertEquals(42, metrics.views)
+        assertNull(metrics.reach)
+    }
+
+    @Test
+    fun `comments come with their replies, across pages`() = runTest {
+        on(HttpMethod.Get, "/v27.0/media-1/comments") {
+            json(
+                """{"data":[{"id":"c1","text":"LINK","timestamp":"2026-12-01T10:10:00+0000","username":"fan","from":{"id":"u1","username":"fan"},
+                    "replies":{"data":[{"id":"r1","text":"Sent!","timestamp":"2026-12-01T10:11:00+0000","username":"creator"}]}}],
+                   "paging":{"next":"https://graph.instagram.com/v27.0/media-1/comments?after=abc"}}"""
+            )
+        }
+        on(HttpMethod.Get, "/v27.0/media-1/comments") { json("""{"data":[{"id":"c2","text":"Nice","timestamp":"2026-12-01T09:00:00+0000","username":"other"}]}""") }
+
+        val comments = adapter.fetchComments(account, tokens, request(listOf(asset(1))).publication.copy(remoteId = "media-1"))
+
+        assertEquals(listOf("c1", "r1", "c2"), comments.map { it.remoteId })
+        assertEquals("c1", comments[1].parentRemoteId)
+        assertEquals("u1", comments[0].authorRemoteId)
+        assertEquals("abc", calls[1].query["after"])
+    }
+
+    @Test
+    fun `a private reply answers the comment in a DM`() = runTest {
+        on(HttpMethod.Post, "/v27.0/me/messages") { json("""{"recipient_id":"u1","message_id":"m-1"}""") }
+
+        val id = adapter.sendPrivateReply(account, tokens, "c1", "Here is the link")
+
+        assertEquals("m-1", id)
+        val body = Json.parseToJsonElement(calls.single().body).jsonObject
+        assertEquals("c1", body["recipient"]!!.jsonObject["comment_id"]!!.jsonPrimitive.content)
+        assertEquals("Here is the link", body["message"]!!.jsonObject["text"]!!.jsonPrimitive.content)
+        assertEquals("Bearer secret-token", calls.single().authorization)
+    }
+
+    @Test
+    fun `the post is checked against Instagram's limits`() {
+        val post = Post(1, null, "x".repeat(2200) + " #a #b", emptyList(), listOf(1), null, null, PostOptions(), null, now, now)
+
+        val problems = adapter.validate(post, listOf(asset(1).copy(durationSeconds = 2.0)))
+
+        assertEquals(2, problems.size)
+        assertTrue(problems[0].contains("2,200") || problems[0].contains("2200"))
+        assertTrue(problems[1].contains("at least 3 s"))
+    }
+
+}

@@ -2,6 +2,7 @@ package me.nathanfallet.reelay.domain.di
 
 import me.nathanfallet.reelay.domain.services.PublicationDispatcher
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
+import me.nathanfallet.reelay.domain.usecases.accounts.*
 import me.nathanfallet.reelay.domain.usecases.media.*
 import me.nathanfallet.reelay.domain.usecases.posts.*
 import me.nathanfallet.reelay.domain.usecases.publications.*
@@ -25,6 +26,13 @@ val domainModule: Module = module {
     single<ListMediaUseCase> { ListMediaUseCaseImpl(get()) }
     single<GetMediaUseCase> { GetMediaUseCaseImpl(get()) }
     single<DeleteMediaUseCase> { DeleteMediaUseCaseImpl(get(), get(), get()) }
+    single<OpenMediaLinkUseCase> { OpenMediaLinkUseCaseImpl(get(), get()) }
+
+    // Accounts
+    single<StartAccountConnectionUseCase> { StartAccountConnectionUseCaseImpl(get(), get()) }
+    single<CompleteAccountConnectionUseCase> { CompleteAccountConnectionUseCaseImpl(get(), get(), get()) }
+    single<RefreshAccountTokensUseCase> { RefreshAccountTokensUseCaseImpl(get(), get(), get()) }
+    single<DispatchDueTokenRefreshesUseCase> { DispatchDueTokenRefreshesUseCaseImpl(get(), get()) }
 
     // Publishing
     single { PublicationDispatcher(get(), get()) }
