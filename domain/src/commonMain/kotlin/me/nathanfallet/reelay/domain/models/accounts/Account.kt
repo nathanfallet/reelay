@@ -63,6 +63,7 @@ data class ConnectedAccount(
 )
 
 /** The cadence rule that applies to an account: its own override, or the defaults. */
+@Serializable
 data class CadenceRule(
     val maxPostsPerDay: Int,
     val minGapMinutes: Int,

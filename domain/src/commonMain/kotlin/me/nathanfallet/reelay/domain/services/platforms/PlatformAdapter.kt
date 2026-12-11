@@ -5,11 +5,13 @@ import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
 import me.nathanfallet.reelay.domain.models.comments.RemoteComment
+import me.nathanfallet.reelay.domain.models.media.MediaAsset
 import me.nathanfallet.reelay.domain.models.metrics.MetricValues
 import me.nathanfallet.reelay.domain.models.metrics.RetentionPoint
 import me.nathanfallet.reelay.domain.models.platforms.Capability
 import me.nathanfallet.reelay.domain.models.platforms.Platform
 import me.nathanfallet.reelay.domain.models.platforms.PlatformException
+import me.nathanfallet.reelay.domain.models.posts.Post
 import me.nathanfallet.reelay.domain.models.publications.Publication
 import me.nathanfallet.reelay.domain.models.publications.PublicationMethod
 import me.nathanfallet.reelay.domain.models.publications.PublishOutcome
@@ -33,6 +35,15 @@ interface PlatformAdapter {
 
     /** How this adapter publishes: by the API, or as a draft in the creator's inbox. */
     val publicationMethod: PublicationMethod
+
+    /** Whether the platform downloads the media from a public URL (then reelay serves signed links). */
+    val needsPublicMediaUrls: Boolean get() = false
+
+    /**
+     * The platform's own limits on a post (caption length, hashtag count, duration, carousel size),
+     * as problems in plain words; empty when the post fits. Checked when a post is scheduled.
+     */
+    fun validate(post: Post, media: List<MediaAsset>): List<String> = emptyList()
 
     /** Whether the platform's app credentials are set (otherwise the Connect button explains what to configure). */
     suspend fun isConfigured(): Boolean

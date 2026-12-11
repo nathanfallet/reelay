@@ -70,18 +70,37 @@ data class PostPayload(
     val scheduledAt: Instant? = null,
 )
 
+/** The post [this] payload would make, to check it before anything is stored. */
+fun PostPayload.preview(at: Instant): Post = Post(
+    id = 0,
+    title = title,
+    caption = caption,
+    hashtags = hashtags,
+    mediaIds = mediaIds,
+    coverMediaId = coverMediaId,
+    thumbOffsetMs = thumbOffsetMs,
+    options = options,
+    scheduledAt = scheduledAt,
+    createdAt = at,
+    updatedAt = at,
+)
+
 /** A post's overall state, derived from its publications. */
 @Serializable
 enum class PostStatus {
-    SCHEDULED, PUBLISHING, PUBLISHED, PARTIALLY_PUBLISHED, FAILED, CANCELLED;
+    /** Not aimed at any account yet. */
+    DRAFT,
+    SCHEDULED, PUBLISHING, AWAITING_CREATOR, PUBLISHED, PARTIALLY_PUBLISHED, FAILED, CANCELLED;
 
     companion object {
         fun of(publications: List<Publication>): PostStatus {
             val states = publications.map { it.state }
             val live = setOf(PublicationState.PUBLISHED, PublicationState.AWAITING_CREATOR)
             return when {
-                states.isEmpty() || states.all { it == PublicationState.CANCELLED } -> CANCELLED
-                states.all { it in live || it == PublicationState.CANCELLED } -> PUBLISHED
+                states.isEmpty() -> DRAFT
+                states.all { it == PublicationState.CANCELLED } -> CANCELLED
+                states.all { it == PublicationState.PUBLISHED || it == PublicationState.CANCELLED } -> PUBLISHED
+                states.all { it in live || it == PublicationState.CANCELLED } -> AWAITING_CREATOR
                 states.any { it == PublicationState.QUEUED || it == PublicationState.PUBLISHING } -> PUBLISHING
                 states.any { it == PublicationState.SCHEDULED } -> SCHEDULED
                 states.any { it in live } -> PARTIALLY_PUBLISHED

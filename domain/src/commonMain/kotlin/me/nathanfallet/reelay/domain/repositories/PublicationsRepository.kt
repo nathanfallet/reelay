@@ -50,7 +50,13 @@ interface PublicationsRepository {
      */
     suspend fun transition(id: Long, from: Set<PublicationState>, to: PublicationState, updatedAt: Instant): Boolean
 
-    /** Scheduled or publishing publications due at [now] (scheduled time / next attempt passed). */
+    /** Sets when the worker may next pick the publication up (a lease against double processing). */
+    suspend fun setNextAttempt(id: Long, at: Instant?)
+
+    /**
+     * Publications the worker should pick up at [now]: scheduled ones whose time has come, and queued or
+     * publishing ones whose [Publication.nextAttemptAt] has passed (a resume, or a job that was lost).
+     */
     suspend fun listDueForPublishing(now: Instant, limit: Int): List<Publication>
 
     /** Publications whose next metric snapshot is due at [now]. */

@@ -8,6 +8,10 @@ import io.ktor.server.application.*
 import me.nathanfallet.reelay.api.Serialization
 import me.nathanfallet.reelay.domain.repositories.*
 import me.nathanfallet.reelay.domain.services.HealthService
+import me.nathanfallet.reelay.domain.services.JobQueue
+import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapters
+import me.nathanfallet.reelay.domain.usecases.publications.DispatchDuePublicationsUseCase
+import me.nathanfallet.reelay.domain.usecases.publications.PublishPublicationUseCase
 import me.nathanfallet.reelay.domain.services.MediaLinks
 import me.nathanfallet.reelay.domain.services.MediaSources
 import me.nathanfallet.reelay.domain.services.MediaStorage
@@ -18,12 +22,15 @@ import me.nathanfallet.reelay.infrastructure.media.HttpMediaSources
 import me.nathanfallet.reelay.infrastructure.media.LocalMediaStorage
 import me.nathanfallet.reelay.infrastructure.media.SignedMediaLinks
 import me.nathanfallet.reelay.infrastructure.messaging.MessageBroker
+import me.nathanfallet.reelay.infrastructure.messaging.Messaging
+import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQJobQueue
 import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQFactory
 import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQFactoryImpl
 import me.nathanfallet.reelay.infrastructure.messaging.RabbitMQMessageBroker
 import me.nathanfallet.reelay.infrastructure.messaging.handlers.JobsHandler
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactory
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactoryImpl
+import me.nathanfallet.reelay.infrastructure.scheduling.Scheduler
 import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKey
 import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKeyLoader
 import me.nathanfallet.reelay.infrastructure.secrets.SecretCipher
@@ -99,7 +106,24 @@ val Application.infrastructureModule: Module
                 )
             }
             single<MessageBroker> { RabbitMQMessageBroker(get()) }
-            single { JobsHandler(emptyMap()) }
+            single<JobQueue> { RabbitMQJobQueue(get()) }
+            single {
+                JobsHandler(
+                    mapOf(
+                        Messaging.ROUTING_PUBLISH to { body -> get<PublishPublicationUseCase>()(body.trim().toLong()) },
+                    )
+                )
+            }
+            single {
+                Scheduler(
+                    mapOf(
+                        "publications" to { get<DispatchDuePublicationsUseCase>()() },
+                    )
+                )
+            }
+
+            // Platforms: one adapter per platform, each declaring its capabilities
+            single { PlatformAdapters(emptyList()) }
 
             // Outbound HTTP, shared by the platform adapters
             single {

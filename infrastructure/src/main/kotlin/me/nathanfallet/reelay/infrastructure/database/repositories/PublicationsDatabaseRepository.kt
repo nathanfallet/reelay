@@ -146,10 +146,17 @@ class PublicationsDatabaseRepository(
             } == 1
         }
 
+    override suspend fun setNextAttempt(id: Long, at: Instant?) {
+        transactionManager.suspendTransaction {
+            Publications.update({ Publications.id eq id }) { it[nextAttemptAt] = at }
+        }
+    }
+
     override suspend fun listDueForPublishing(now: Instant, limit: Int): List<Publication> =
         transactionManager.suspendTransaction {
             val dueScheduled = (Publications.state eq PublicationState.SCHEDULED) and (Publications.scheduledAt lessEq now)
-            val dueResume = (Publications.state eq PublicationState.PUBLISHING) and (Publications.nextAttemptAt lessEq now)
+            val dueResume = (Publications.state inList listOf(PublicationState.QUEUED, PublicationState.PUBLISHING)) and
+                (Publications.nextAttemptAt lessEq now)
             Publications.selectAll()
                 .where { dueScheduled or dueResume }
                 .orderBy(Publications.scheduledAt to SortOrder.ASC)

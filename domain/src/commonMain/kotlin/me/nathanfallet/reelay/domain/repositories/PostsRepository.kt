@@ -17,6 +17,9 @@ interface PostsRepository {
 
     suspend fun update(id: Long, payload: PostPayload): Post?
 
+    /** Deletes the post and its publications. */
+    suspend fun delete(id: Long): Boolean
+
     /** Whether a media asset is still used by a post (as media or cover). */
     suspend fun isMediaUsed(mediaId: Long): Boolean
 

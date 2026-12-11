@@ -137,4 +137,18 @@ class DomainRepositoriesTest {
         assertEquals(1, triggers.listDeliveries(post.id, 10, 0).size)
     }
 
+    @Test
+    fun `a queued publication whose lease ran out is due again, and deleting a post removes its publications`() = runTest {
+        val account = account()
+        val post = posts.create(PostPayload(caption = "x", mediaIds = listOf(asset("f").id)))
+        val publication = publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.QUEUED, t0)
+
+        publications.setNextAttempt(publication.id, t0 + 15.minutes)
+        assertTrue(publications.listDueForPublishing(t0 + 10.minutes, 10).isEmpty())
+        assertEquals(listOf(publication.id), publications.listDueForPublishing(t0 + 16.minutes, 10).map { it.id })
+
+        assertTrue(posts.delete(post.id))
+        assertNull(publications.get(publication.id))
+    }
+
 }

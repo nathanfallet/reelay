@@ -60,6 +60,11 @@ class PostsDatabaseRepository(
             withMedia(Posts.selectAll().where { Posts.id eq id }.toList()).single()
         }
 
+    override suspend fun delete(id: Long): Boolean =
+        transactionManager.suspendTransaction {
+            Posts.deleteWhere { Posts.id eq id } == 1
+        }
+
     override suspend fun isMediaUsed(mediaId: Long): Boolean =
         transactionManager.suspendTransaction {
             !PostMedia.selectAll().where { PostMedia.mediaId eq mediaId }.empty() ||

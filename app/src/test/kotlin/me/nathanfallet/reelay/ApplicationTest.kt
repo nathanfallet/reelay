@@ -5,6 +5,15 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.config.*
 import io.ktor.server.testing.*
+import me.nathanfallet.reelay.domain.usecases.media.DeleteMediaUseCase
+import me.nathanfallet.reelay.domain.usecases.media.UploadMediaUseCase
+import me.nathanfallet.reelay.domain.usecases.posts.CreatePostUseCase
+import me.nathanfallet.reelay.domain.usecases.posts.UpdatePostUseCase
+import me.nathanfallet.reelay.domain.usecases.publications.PublishPublicationUseCase
+import me.nathanfallet.reelay.domain.usecases.publications.RetryPublicationUseCase
+import me.nathanfallet.reelay.infrastructure.messaging.handlers.JobsHandler
+import me.nathanfallet.reelay.infrastructure.scheduling.Scheduler
+import org.koin.ktor.ext.get
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -27,6 +36,26 @@ class ApplicationTest {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals("OK", response.bodyAsText())
+    }
+
+    @Test
+    fun everyUseCaseAndJobResolves() = testApplication {
+        environment {
+            config = ApplicationConfig("application.test.conf")
+        }
+        application {
+            module()
+            // Koin resolves lazily: ask for the roots so a missing binding fails here, not at first use.
+            get<CreatePostUseCase>()
+            get<UpdatePostUseCase>()
+            get<PublishPublicationUseCase>()
+            get<RetryPublicationUseCase>()
+            get<UploadMediaUseCase>()
+            get<DeleteMediaUseCase>()
+            get<JobsHandler>()
+            get<Scheduler>()
+        }
+        startApplication()
     }
 
 }
