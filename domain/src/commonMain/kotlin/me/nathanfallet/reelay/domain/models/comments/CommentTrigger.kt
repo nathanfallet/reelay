@@ -48,3 +48,24 @@ data class TriggerDelivery(
     val createdAt: Instant,
     val updatedAt: Instant,
 )
+
+/**
+ * Whether [text] contains the trigger's keyword: case-insensitive, as a whole word or phrase
+ * ("link" matches "Link please!" but not "unlinked").
+ */
+fun CommentTrigger.matches(text: String): Boolean {
+    val needle = keyword.trim().lowercase()
+    if (needle.isEmpty()) return false
+    val haystack = text.lowercase()
+    var start = haystack.indexOf(needle)
+    while (start >= 0) {
+        val end = start + needle.length
+        val before = haystack.getOrNull(start - 1)
+        val after = haystack.getOrNull(end)
+        val boundedBefore = before == null || !before.isLetterOrDigit() || !needle.first().isLetterOrDigit()
+        val boundedAfter = after == null || !after.isLetterOrDigit() || !needle.last().isLetterOrDigit()
+        if (boundedBefore && boundedAfter) return true
+        start = haystack.indexOf(needle, start + 1)
+    }
+    return false
+}

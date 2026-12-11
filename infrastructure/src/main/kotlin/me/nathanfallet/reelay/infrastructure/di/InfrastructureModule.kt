@@ -13,6 +13,10 @@ import me.nathanfallet.reelay.domain.services.JobQueue
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapters
 import me.nathanfallet.reelay.domain.usecases.accounts.DispatchDueTokenRefreshesUseCase
 import me.nathanfallet.reelay.domain.usecases.accounts.RefreshAccountTokensUseCase
+import me.nathanfallet.reelay.domain.usecases.comments.DispatchDueCommentPollsUseCase
+import me.nathanfallet.reelay.domain.usecases.comments.PollCommentsUseCase
+import me.nathanfallet.reelay.domain.usecases.metrics.CaptureSnapshotUseCase
+import me.nathanfallet.reelay.domain.usecases.metrics.DispatchDueSnapshotsUseCase
 import me.nathanfallet.reelay.domain.usecases.publications.DispatchDuePublicationsUseCase
 import me.nathanfallet.reelay.domain.usecases.publications.PublishPublicationUseCase
 import me.nathanfallet.reelay.domain.services.MediaLinks
@@ -115,6 +119,8 @@ val Application.infrastructureModule: Module
                 JobsHandler(
                     mapOf(
                         Messaging.ROUTING_PUBLISH to { body -> get<PublishPublicationUseCase>()(body.trim().toLong()) },
+                        Messaging.ROUTING_SNAPSHOT to { body -> get<CaptureSnapshotUseCase>()(body.trim().toLong()) },
+                        Messaging.ROUTING_COMMENTS to { body -> get<PollCommentsUseCase>()(body.trim().toLong()) },
                         Messaging.ROUTING_REFRESH_TOKENS to { body -> get<RefreshAccountTokensUseCase>()(body.trim().toLong()) },
                     )
                 )
@@ -123,6 +129,8 @@ val Application.infrastructureModule: Module
                 Scheduler(
                     mapOf(
                         "publications" to { get<DispatchDuePublicationsUseCase>()() },
+                        "snapshots" to { get<DispatchDueSnapshotsUseCase>()() },
+                        "comments" to { get<DispatchDueCommentPollsUseCase>()() },
                         "tokens" to { get<DispatchDueTokenRefreshesUseCase>()() },
                     )
                 )

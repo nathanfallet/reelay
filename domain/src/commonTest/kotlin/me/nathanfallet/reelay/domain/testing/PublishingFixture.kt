@@ -2,7 +2,13 @@ package me.nathanfallet.reelay.domain.testing
 
 import me.nathanfallet.reelay.domain.models.platforms.Platform
 import me.nathanfallet.reelay.domain.models.settings.Setting
+import me.nathanfallet.reelay.domain.services.CommentResponder
 import me.nathanfallet.reelay.domain.services.PublicationDispatcher
+import me.nathanfallet.reelay.domain.services.platforms.PlatformSessions
+import me.nathanfallet.reelay.domain.usecases.alerts.DetectThrottlingUseCaseImpl
+import me.nathanfallet.reelay.domain.usecases.comments.*
+import me.nathanfallet.reelay.domain.usecases.metrics.CaptureSnapshotUseCaseImpl
+import me.nathanfallet.reelay.domain.usecases.metrics.DispatchDueSnapshotsUseCaseImpl
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapters
@@ -37,6 +43,33 @@ class PublishingFixture(
     )
     val retry = RetryPublicationUseCaseImpl(publications, checkCadence, dispatcher, clock)
     val dispatchDue = DispatchDuePublicationsUseCaseImpl(dispatcher)
+
+    val snapshots = FakeMetricSnapshotsRepository()
+    val comments = FakeCommentsRepository()
+    val replies = FakeCommentRepliesRepository()
+    val triggers = FakeCommentTriggersRepository(clock)
+    val sessions = PlatformSessions(accounts, platformAdapters)
+    val responder = CommentResponder(replies, comments, clock)
+    val detectThrottling = DetectThrottlingUseCaseImpl(publications, snapshots, accounts, alerts, runtimeSettings, clock)
+    val captureSnapshot = CaptureSnapshotUseCaseImpl(publications, snapshots, accounts, sessions, detectThrottling, runtimeSettings, clock)
+    val dispatchSnapshots = DispatchDueSnapshotsUseCaseImpl(publications, jobs, clock)
+    val pollComments = PollCommentsUseCaseImpl(publications, comments, replies, triggers, accounts, sessions, responder, runtimeSettings, clock)
+    val replyToComment = ReplyToCommentUseCaseImpl(comments, replies, sessions, responder, clock)
+    val setIgnored = SetCommentIgnoredUseCaseImpl(comments, clock)
+    val createTrigger = CreateCommentTriggerUseCaseImpl(posts, publications, triggers, platformAdapters)
+    val registerManual = RegisterManualPublicationUseCaseImpl(posts, accounts, publications, sessions, clock)
+
+    /** A post live on [account] since now, as the publish job leaves it. */
+    suspend fun livePublication(account: me.nathanfallet.reelay.domain.models.accounts.Account): me.nathanfallet.reelay.domain.models.publications.Publication {
+        val post = posts.create(me.nathanfallet.reelay.domain.models.posts.PostPayload(caption = "x", mediaIds = listOf(media.video().id)))
+        val publication = publications.create(
+            post.id, account.id, account.platform, me.nathanfallet.reelay.domain.models.publications.PublicationMethod.API_DIRECT,
+            me.nathanfallet.reelay.domain.models.publications.PublicationState.PUBLISHED, clock.now,
+        )
+        return publications.update(
+            publication.copy(remoteId = "media-${publication.id}", publishedAt = clock.now, nextSnapshotAt = clock.now + kotlin.time.Duration.parse("1h"))
+        )
+    }
 
     fun adapter(platform: Platform = Platform.INSTAGRAM) = platformAdapters.get(platform) as FakePlatformAdapter
 }

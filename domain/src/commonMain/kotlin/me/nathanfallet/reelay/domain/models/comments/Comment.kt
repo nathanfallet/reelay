@@ -73,3 +73,10 @@ enum class ReplyKind { PUBLIC, PRIVATE_DM }
 
 @Serializable
 enum class DeliveryStatus { PENDING, SENT, FAILED }
+
+/** A comment with what reelay sent in answer to it, the unit the inbox shows. */
+@Serializable
+data class CommentDetail(
+    val comment: Comment,
+    val replies: List<CommentReply>,
+)

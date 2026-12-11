@@ -5,7 +5,11 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.config.*
 import io.ktor.server.testing.*
+import me.nathanfallet.reelay.domain.usecases.comments.CreateCommentTriggerUseCase
+import me.nathanfallet.reelay.domain.usecases.comments.PollCommentsUseCase
 import me.nathanfallet.reelay.domain.usecases.media.DeleteMediaUseCase
+import me.nathanfallet.reelay.domain.usecases.metrics.CaptureSnapshotUseCase
+import me.nathanfallet.reelay.domain.usecases.publications.RegisterManualPublicationUseCase
 import me.nathanfallet.reelay.domain.usecases.media.UploadMediaUseCase
 import me.nathanfallet.reelay.domain.usecases.posts.CreatePostUseCase
 import me.nathanfallet.reelay.domain.usecases.posts.UpdatePostUseCase
@@ -53,6 +57,10 @@ class ApplicationTest {
             get<RetryPublicationUseCase>()
             get<UploadMediaUseCase>()
             get<DeleteMediaUseCase>()
+            get<PollCommentsUseCase>()
+            get<CaptureSnapshotUseCase>()
+            get<CreateCommentTriggerUseCase>()
+            get<RegisterManualPublicationUseCase>()
             get<JobsHandler>()
             get<Scheduler>()
         }

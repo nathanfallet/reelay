@@ -16,6 +16,10 @@ import me.nathanfallet.reelay.domain.repositories.*
 import me.nathanfallet.reelay.domain.services.JobQueue
 import me.nathanfallet.reelay.domain.services.MediaLinks
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter
+import me.nathanfallet.reelay.domain.services.platforms.ResolvedPublication
+import me.nathanfallet.reelay.domain.models.comments.*
+import me.nathanfallet.reelay.domain.models.metrics.MetricSnapshot
+import me.nathanfallet.reelay.domain.models.metrics.MetricValues
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -308,6 +312,27 @@ class FakePlatformAdapter(
 
     val publishResults = ArrayDeque<() -> PublishOutcome>()
     val publishRequests = mutableListOf<PublishRequest>()
+    var metrics: (Publication) -> MetricValues = { MetricValues(views = 100) }
+    var comments: (Publication) -> List<RemoteComment> = { emptyList() }
+    var privateReply: (String, String) -> String = { commentId, _ -> "dm-$commentId" }
+    var publicReply: (String, String) -> String = { commentId, _ -> "reply-$commentId" }
+    val privateReplies = mutableListOf<Pair<String, String>>()
+    val publicReplies = mutableListOf<Pair<String, String>>()
+    var resolved: (String) -> ResolvedPublication = { ResolvedPublication("remote-$it", "https://example.com/$it", null) }
+
+    override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication) = metrics(publication)
+    override suspend fun fetchComments(account: Account, tokens: AccountTokens, publication: Publication) = comments(publication)
+    override suspend fun replyToComment(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String {
+        publicReplies += commentRemoteId to text
+        return publicReply(commentRemoteId, text)
+    }
+
+    override suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String {
+        privateReplies += commentRemoteId to text
+        return privateReply(commentRemoteId, text)
+    }
+
+    override suspend fun resolveManualPublication(account: Account, tokens: AccountTokens, reference: String) = resolved(reference)
 
     override fun validate(post: Post, media: List<MediaAsset>) = problems(post, media)
     override suspend fun isConfigured() = true
@@ -324,4 +349,120 @@ class FakePlatformAdapter(
         publishRequests += request
         return publishResults.removeFirst()()
     }
+}
+
+class FakeMetricSnapshotsRepository : MetricSnapshotsRepository {
+    val snapshots = mutableListOf<MetricSnapshot>()
+
+    override suspend fun create(publicationId: Long, capturedAt: Instant, ageMinutes: Long?, checkpoint: String?, values: MetricValues) =
+        MetricSnapshot(snapshots.size + 1L, publicationId, capturedAt, ageMinutes, checkpoint, values).also { snapshots += it }
+
+    override suspend fun listByPublication(publicationId: Long) =
+        snapshots.filter { it.publicationId == publicationId }.sortedBy { it.capturedAt }
+
+    override suspend fun latestByPublications(publicationIds: Collection<Long>) =
+        snapshots.filter { it.publicationId in publicationIds }.groupBy { it.publicationId }
+            .mapValues { (_, list) -> list.maxBy { it.capturedAt } }
+}
+
+class FakeCommentsRepository : CommentsRepository {
+    val comments = mutableListOf<Comment>()
+
+    override suspend fun get(id: Long) = comments.firstOrNull { it.id == id }
+
+    override suspend fun insertNew(
+        publicationId: Long, accountId: Long, comments: List<RemoteComment>, fetchedAt: Instant,
+        initialState: (RemoteComment) -> CommentReplyState,
+    ): List<Comment> = comments.filter { remote -> this.comments.none { it.publicationId == publicationId && it.remoteId == remote.remoteId } }
+        .map { remote ->
+            Comment(
+                this.comments.size + 1L, publicationId, accountId, remote.remoteId, remote.parentRemoteId, remote.authorRemoteId,
+                remote.authorUsername, remote.text, remote.postedAt, remote.likeCount, initialState(remote), fetchedAt, fetchedAt,
+            ).also { this.comments += it }
+        }
+
+    override suspend fun list(publicationId: Long?, accountId: Long?, states: Set<CommentReplyState>?, limit: Int, offset: Int) =
+        comments.filter {
+            (publicationId == null || it.publicationId == publicationId) && (accountId == null || it.accountId == accountId) &&
+                (states == null || it.replyState in states)
+        }.sortedByDescending { it.postedAt }.drop(offset).take(limit)
+
+    override suspend fun count(states: Set<CommentReplyState>) = comments.count { it.replyState in states }.toLong()
+
+    override suspend fun updateReplyState(id: Long, state: CommentReplyState, updatedAt: Instant): Comment? {
+        val index = comments.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        return comments[index].copy(replyState = state, updatedAt = updatedAt).also { comments[index] = it }
+    }
+
+    override suspend fun markRepliedByRemoteIds(publicationId: Long, parentRemoteIds: Collection<String>, updatedAt: Instant) {
+        comments.replaceAll {
+            if (it.publicationId == publicationId && it.remoteId in parentRemoteIds && it.replyState == CommentReplyState.UNANSWERED)
+                it.copy(replyState = CommentReplyState.REPLIED, updatedAt = updatedAt) else it
+        }
+    }
+}
+
+class FakeCommentRepliesRepository : CommentRepliesRepository {
+    val replies = mutableListOf<CommentReply>()
+
+    override suspend fun create(commentId: Long, publicationId: Long, kind: ReplyKind, text: String, triggerId: Long?, createdAt: Instant) =
+        CommentReply(replies.size + 1L, commentId, publicationId, kind, text, triggerId, DeliveryStatus.PENDING, null, null, createdAt)
+            .also { replies += it }
+
+    override suspend fun complete(id: Long, status: DeliveryStatus, remoteId: String?, error: String?): CommentReply? {
+        val index = replies.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        return replies[index].copy(status = status, remoteId = remoteId, error = error).also { replies[index] = it }
+    }
+
+    override suspend fun listByComment(commentId: Long) = replies.filter { it.commentId == commentId }
+    override suspend fun listByComments(commentIds: Collection<Long>) = replies.filter { it.commentId in commentIds }.groupBy { it.commentId }
+    override suspend fun hasPrivateReply(commentId: Long) =
+        replies.any { it.commentId == commentId && it.kind == ReplyKind.PRIVATE_DM && it.status != DeliveryStatus.FAILED }
+
+    override suspend fun list(kind: ReplyKind?, limit: Int, offset: Int) =
+        replies.filter { kind == null || it.kind == kind }.reversed().drop(offset).take(limit)
+}
+
+class FakeCommentTriggersRepository(private val clock: Clock) : CommentTriggersRepository {
+    val triggers = mutableListOf<CommentTrigger>()
+    val deliveries = mutableListOf<TriggerDelivery>()
+
+    override suspend fun get(id: Long) = triggers.firstOrNull { it.id == id }
+    override suspend fun listByPost(postId: Long) = triggers.filter { it.postId == postId }
+    override suspend fun create(payload: CommentTriggerPayload) =
+        CommentTrigger(triggers.size + 1L, payload.postId, payload.keyword, payload.dmMessage, payload.publicReply, true, clock.now())
+            .also { triggers += it }
+
+    override suspend fun setActive(id: Long, active: Boolean): CommentTrigger? {
+        val index = triggers.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        return triggers[index].copy(active = active).also { triggers[index] = it }
+    }
+
+    override suspend fun delete(id: Long) = triggers.removeAll { it.id == id }
+
+    override suspend fun reserveDelivery(
+        triggerId: Long, postId: Long, publicationId: Long, commentId: Long, recipientKey: String, recipientUsername: String?,
+        hasPublicReply: Boolean, createdAt: Instant,
+    ): TriggerDelivery? {
+        if (deliveries.any { it.postId == postId && it.recipientKey == recipientKey }) return null
+        return TriggerDelivery(
+            deliveries.size + 1L, triggerId, postId, publicationId, commentId, recipientKey, recipientUsername,
+            DeliveryStatus.PENDING, null, if (hasPublicReply) DeliveryStatus.PENDING else null, null, createdAt, createdAt,
+        ).also { deliveries += it }
+    }
+
+    override suspend fun updateDelivery(
+        id: Long, dmStatus: DeliveryStatus, dmError: String?, publicReplyStatus: DeliveryStatus?, publicReplyError: String?, updatedAt: Instant,
+    ) {
+        deliveries.replaceAll {
+            if (it.id == id) it.copy(dmStatus = dmStatus, dmError = dmError, publicReplyStatus = publicReplyStatus,
+                publicReplyError = publicReplyError, updatedAt = updatedAt) else it
+        }
+    }
+
+    override suspend fun listDeliveries(postId: Long?, limit: Int, offset: Int) =
+        deliveries.filter { postId == null || it.postId == postId }.reversed().drop(offset).take(limit)
 }

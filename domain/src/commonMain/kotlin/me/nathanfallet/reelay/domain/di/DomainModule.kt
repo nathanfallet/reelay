@@ -1,9 +1,14 @@
 package me.nathanfallet.reelay.domain.di
 
+import me.nathanfallet.reelay.domain.services.CommentResponder
 import me.nathanfallet.reelay.domain.services.PublicationDispatcher
+import me.nathanfallet.reelay.domain.services.platforms.PlatformSessions
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
 import me.nathanfallet.reelay.domain.usecases.accounts.*
+import me.nathanfallet.reelay.domain.usecases.alerts.*
+import me.nathanfallet.reelay.domain.usecases.comments.*
 import me.nathanfallet.reelay.domain.usecases.media.*
+import me.nathanfallet.reelay.domain.usecases.metrics.*
 import me.nathanfallet.reelay.domain.usecases.posts.*
 import me.nathanfallet.reelay.domain.usecases.publications.*
 import me.nathanfallet.reelay.domain.usecases.settings.*
@@ -47,4 +52,27 @@ val domainModule: Module = module {
     single<PublishPublicationUseCase> { PublishPublicationUseCaseImpl(get(), get(), get(), get(), get(), get(), get(), get()) }
     single<RetryPublicationUseCase> { RetryPublicationUseCaseImpl(get(), get(), get()) }
     single<DispatchDuePublicationsUseCase> { DispatchDuePublicationsUseCaseImpl(get()) }
+    single<RegisterManualPublicationUseCase> { RegisterManualPublicationUseCaseImpl(get(), get(), get(), get()) }
+
+    // Metrics and alerts
+    single { PlatformSessions(get(), get()) }
+    single<DetectThrottlingUseCase> { DetectThrottlingUseCaseImpl(get(), get(), get(), get(), get()) }
+    single<CaptureSnapshotUseCase> { CaptureSnapshotUseCaseImpl(get(), get(), get(), get(), get(), get()) }
+    single<DispatchDueSnapshotsUseCase> { DispatchDueSnapshotsUseCaseImpl(get(), get()) }
+    single<GetPublicationMetricsUseCase> { GetPublicationMetricsUseCaseImpl(get()) }
+    single<ListAlertsUseCase> { ListAlertsUseCaseImpl(get()) }
+    single<AcknowledgeAlertUseCase> { AcknowledgeAlertUseCaseImpl(get()) }
+
+    // Comments
+    single { CommentResponder(get(), get()) }
+    single<PollCommentsUseCase> { PollCommentsUseCaseImpl(get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<DispatchDueCommentPollsUseCase> { DispatchDueCommentPollsUseCaseImpl(get(), get()) }
+    single<ListCommentsUseCase> { ListCommentsUseCaseImpl(get(), get()) }
+    single<ReplyToCommentUseCase> { ReplyToCommentUseCaseImpl(get(), get(), get(), get()) }
+    single<SetCommentIgnoredUseCase> { SetCommentIgnoredUseCaseImpl(get()) }
+    single<CreateCommentTriggerUseCase> { CreateCommentTriggerUseCaseImpl(get(), get(), get(), get()) }
+    single<ListCommentTriggersUseCase> { ListCommentTriggersUseCaseImpl(get()) }
+    single<SetCommentTriggerActiveUseCase> { SetCommentTriggerActiveUseCaseImpl(get()) }
+    single<DeleteCommentTriggerUseCase> { DeleteCommentTriggerUseCaseImpl(get()) }
+    single<ListTriggerDeliveriesUseCase> { ListTriggerDeliveriesUseCaseImpl(get()) }
 }
