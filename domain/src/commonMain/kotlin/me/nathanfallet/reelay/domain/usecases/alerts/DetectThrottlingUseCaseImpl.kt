@@ -10,6 +10,7 @@ import me.nathanfallet.reelay.domain.repositories.AlertsRepository
 import me.nathanfallet.reelay.domain.repositories.MetricSnapshotsRepository
 import me.nathanfallet.reelay.domain.repositories.PublicationsRepository
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
+import me.nathanfallet.reelay.domain.services.ThrottleDetector
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -35,7 +36,7 @@ class DetectThrottlingUseCaseImpl(
         val reading = metricSnapshotsRepository.listByPublication(publication.id)
             .firstOrNull { (it.ageMinutes ?: 0) >= H2_MINUTES && it.values.views != null } ?: return
         val views = reading.values.views!!
-        if (views >= threshold) return
+        if (!ThrottleDetector.isLowEarly(views, threshold)) return
         if (alertsRepository.exists(publication.accountId, publication.id, AlertKind.LOW_VIEWS_EARLY, Instant.DISTANT_PAST)) return
         alertsRepository.create(
             AlertPayload(
@@ -63,11 +64,8 @@ class DetectThrottlingUseCaseImpl(
             history.getValue(publication.id).lastOrNull { (it.ageMinutes ?: Long.MAX_VALUE) <= age && it.values.views != null }?.values?.views
 
         val streakViews = streak.map { viewsAt(it) ?: return }
-        val baselineViews = baseline.mapNotNull { viewsAt(it) }.sorted()
-        if (baselineViews.size < MIN_BASELINE) return
-        val median = median(baselineViews)
-        if (median <= 0.0) return
-        if (streakViews.any { it >= median / divisor }) return
+        val median = ThrottleDetector.streakBelowMedian(streakViews, baseline.mapNotNull { viewsAt(it) }, divisor, MIN_BASELINE)
+            ?: return
 
         // One alert per streak: none raised since the youngest of it went live.
         val since = streak.first().publishedAt ?: return
@@ -82,10 +80,6 @@ class DetectThrottlingUseCaseImpl(
             clock.now(),
         )
     }
-
-    private fun median(sorted: List<Long>): Double =
-        if (sorted.size % 2 == 1) sorted[sorted.size / 2].toDouble()
-        else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2.0
 
     private fun age(snapshot: MetricSnapshot) = ageLabel(snapshot.ageMinutes ?: 0)
 
