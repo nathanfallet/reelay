@@ -25,6 +25,11 @@ class PublicationsApi(
         @Resource("metrics")
         class Metrics(val parent: Id)
 
+        /** GET the retention curves read so far; POST to read the curve from the platform now. */
+        @Serializable
+        @Resource("retention")
+        class Retention(val parent: Id)
+
         /** Publishes a failed publication again. */
         @Serializable
         @Resource("retry")

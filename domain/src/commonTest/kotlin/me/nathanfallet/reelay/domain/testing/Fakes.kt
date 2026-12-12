@@ -1,5 +1,8 @@
 package me.nathanfallet.reelay.domain.testing
 
+import me.nathanfallet.reelay.domain.models.metrics.RetentionCurve
+import me.nathanfallet.reelay.domain.models.metrics.RetentionPoint
+import me.nathanfallet.reelay.domain.models.metrics.RetentionSource
 import me.nathanfallet.reelay.domain.models.accounts.*
 import me.nathanfallet.reelay.domain.models.alerts.Alert
 import me.nathanfallet.reelay.domain.models.alerts.AlertKind
@@ -227,7 +230,7 @@ class FakePublicationsRepository(private val clock: Clock) : PublicationsReposit
 
     override suspend fun listDueForPublishing(now: Instant, limit: Int) = publications.values.filter {
         (it.state == PublicationState.SCHEDULED && it.scheduledAt <= now) ||
-            (it.state in setOf(PublicationState.QUEUED, PublicationState.PUBLISHING) && it.nextAttemptAt != null && it.nextAttemptAt <= now)
+            (it.state in setOf(PublicationState.QUEUED, PublicationState.PUBLISHING, PublicationState.AWAITING_CREATOR) && it.nextAttemptAt != null && it.nextAttemptAt <= now)
     }.sortedBy { it.scheduledAt }.take(limit)
 
     override suspend fun listDueForSnapshot(now: Instant, limit: Int) =
@@ -319,6 +322,10 @@ class FakePlatformAdapter(
     val privateReplies = mutableListOf<Pair<String, String>>()
     val publicReplies = mutableListOf<Pair<String, String>>()
     var resolved: (String) -> ResolvedPublication = { ResolvedPublication("remote-$it", "https://example.com/$it", null) }
+    var retention: (Publication, Double) -> List<RetentionPoint>? = { _, _ -> null }
+
+    override suspend fun fetchRetention(account: Account, tokens: AccountTokens, publication: Publication, durationSeconds: Double) =
+        retention(publication, durationSeconds)
 
     override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication) = metrics(publication)
     override suspend fun fetchComments(account: Account, tokens: AccountTokens, publication: Publication) = comments(publication)
@@ -465,4 +472,21 @@ class FakeCommentTriggersRepository(private val clock: Clock) : CommentTriggersR
 
     override suspend fun listDeliveries(postId: Long?, limit: Int, offset: Int) =
         deliveries.filter { postId == null || it.postId == postId }.reversed().drop(offset).take(limit)
+}
+
+class FakeRetentionCurvesRepository : RetentionCurvesRepository {
+    val curves = mutableListOf<RetentionCurve>()
+
+    override suspend fun create(
+        publicationId: Long,
+        source: RetentionSource,
+        durationSeconds: Double,
+        points: List<RetentionPoint>,
+        rawPoints: List<RetentionPoint>,
+        note: String?,
+        capturedAt: Instant,
+    ) = RetentionCurve(curves.size + 1L, publicationId, source, durationSeconds, points, rawPoints, note, capturedAt).also { curves += it }
+
+    override suspend fun listByPublication(publicationId: Long) =
+        curves.filter { it.publicationId == publicationId }.sortedByDescending { it.capturedAt }
 }

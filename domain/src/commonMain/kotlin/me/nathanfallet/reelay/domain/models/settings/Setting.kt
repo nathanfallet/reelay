@@ -60,16 +60,6 @@ enum class Setting(
         "The matching client secret.", secret = true,
     ),
 
-    ANTHROPIC_API_KEY(
-        "vision.anthropicApiKey", SettingGroup.VISION, "Anthropic API key",
-        "Used to read retention-curve screenshots. Optional: without it, import curves as points.",
-        secret = true,
-    ),
-    VISION_MODEL(
-        "vision.model", SettingGroup.VISION, "Model",
-        "The Claude model that reads the screenshots.", defaultValue = "claude-sonnet-5-5",
-    ),
-
     CADENCE_MAX_POSTS_PER_DAY(
         "publishing.maxPostsPerDay", SettingGroup.PUBLISHING, "Max posts per 24 h",
         "Default cap per account over any rolling 24 hours. Bursts get accounts throttled silently.",

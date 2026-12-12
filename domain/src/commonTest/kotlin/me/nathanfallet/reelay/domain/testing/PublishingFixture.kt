@@ -7,6 +7,7 @@ import me.nathanfallet.reelay.domain.services.PublicationDispatcher
 import me.nathanfallet.reelay.domain.services.platforms.PlatformSessions
 import me.nathanfallet.reelay.domain.usecases.alerts.DetectThrottlingUseCaseImpl
 import me.nathanfallet.reelay.domain.usecases.comments.*
+import me.nathanfallet.reelay.domain.usecases.metrics.CaptureRetentionUseCaseImpl
 import me.nathanfallet.reelay.domain.usecases.metrics.CaptureSnapshotUseCaseImpl
 import me.nathanfallet.reelay.domain.usecases.metrics.DispatchDueSnapshotsUseCaseImpl
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
@@ -51,7 +52,9 @@ class PublishingFixture(
     val sessions = PlatformSessions(accounts, platformAdapters)
     val responder = CommentResponder(replies, comments, clock)
     val detectThrottling = DetectThrottlingUseCaseImpl(publications, snapshots, accounts, alerts, runtimeSettings, clock)
-    val captureSnapshot = CaptureSnapshotUseCaseImpl(publications, snapshots, accounts, sessions, detectThrottling, runtimeSettings, clock)
+    val retentionCurves = FakeRetentionCurvesRepository()
+    val captureRetention = CaptureRetentionUseCaseImpl(publications, posts, media, retentionCurves, platformAdapters, sessions, clock)
+    val captureSnapshot = CaptureSnapshotUseCaseImpl(publications, snapshots, accounts, sessions, detectThrottling, runtimeSettings, captureRetention, clock)
     val dispatchSnapshots = DispatchDueSnapshotsUseCaseImpl(publications, jobs, clock)
     val pollComments = PollCommentsUseCaseImpl(publications, comments, replies, triggers, accounts, sessions, responder, runtimeSettings, clock)
     val replyToComment = ReplyToCommentUseCaseImpl(comments, replies, sessions, responder, clock)

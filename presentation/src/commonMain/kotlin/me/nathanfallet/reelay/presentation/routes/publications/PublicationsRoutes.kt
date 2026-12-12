@@ -7,6 +7,7 @@ import io.ktor.server.routing.*
 import me.nathanfallet.reelay.api.resources.publications.CompareStatsApi
 import me.nathanfallet.reelay.api.resources.publications.PublicationsApi
 import me.nathanfallet.reelay.api.resources.publications.TopStatsApi
+import me.nathanfallet.reelay.api.responses.metrics.RetentionCurvesResponse
 import me.nathanfallet.reelay.api.responses.metrics.SnapshotsResponse
 import me.nathanfallet.reelay.api.responses.publications.PublicationStatsListResponse
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
@@ -19,6 +20,7 @@ import me.nathanfallet.reelay.presentation.extensions.parsePublicationStates
 import me.nathanfallet.reelay.presentation.mappers.publications.toComparisonResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationStatsResponse
+import me.nathanfallet.reelay.presentation.mappers.publications.toRetentionCurveResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toSnapshotResponse
 
 /** Use cases the publication and stats surfaces need. Shared by the HTTP routes here and the MCP tools. */
@@ -29,6 +31,8 @@ data class PublicationsRoutesDependencies(
     val retryPublicationUseCase: RetryPublicationUseCase,
     val topPublicationsUseCase: TopPublicationsUseCase,
     val comparePublicationsUseCase: ComparePublicationsUseCase,
+    val listRetentionCurvesUseCase: ListRetentionCurvesUseCase,
+    val captureRetentionUseCase: CaptureRetentionUseCase,
 )
 
 fun Route.publicationsRoutes(dependencies: PublicationsRoutesDependencies) = with(dependencies) {
@@ -44,6 +48,15 @@ fun Route.publicationsRoutes(dependencies: PublicationsRoutesDependencies) = wit
         val snapshot = captureSnapshotUseCase(params.parent.id, scheduled = false)
             ?: return@postAction call.respond(HttpStatusCode.NotFound, "Publication ${params.parent.id} is not live")
         call.respond(snapshot.toSnapshotResponse())
+    }
+    get<PublicationsApi.Id.Retention> { params ->
+        val curves = listRetentionCurvesUseCase(params.parent.id)
+        call.respond(RetentionCurvesResponse(curves.map { it.toRetentionCurveResponse() }))
+    }
+    postAction<PublicationsApi.Id.Retention> { params ->
+        val curve = captureRetentionUseCase(params.parent.id)
+            ?: return@postAction call.respond(HttpStatusCode.NotFound, NO_RETENTION)
+        call.respond(curve.toRetentionCurveResponse())
     }
     postAction<PublicationsApi.Id.Retry> { params ->
         val publication = retryPublicationUseCase(params.parent.id)
@@ -61,3 +74,7 @@ fun Route.publicationsRoutes(dependencies: PublicationsRoutesDependencies) = wit
         call.respond(comparison.toComparisonResponse())
     }
 }
+
+/** Why a retention read gives nothing. */
+const val NO_RETENTION = "No retention curve: the publication is not live, its platform's API has none " +
+        "(only YouTube gives one), or YouTube has not computed it yet."

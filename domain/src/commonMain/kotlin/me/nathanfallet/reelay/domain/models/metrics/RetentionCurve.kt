@@ -5,7 +5,7 @@ import kotlin.time.Instant
 
 /**
  * How many viewers were still watching along a video. [points] is the normalized form, comparable
- * between videos of any length: [POINTS] points evenly spread over the duration, the first at 100 %.
+ * between videos of any length: [POINTS] points evenly spread over the duration, from the first frame to the last.
  * [rawPoints] keep what the source gave, as is.
  */
 @Serializable
@@ -37,7 +37,4 @@ data class RetentionPoint(
 enum class RetentionSource {
     /** Read from the platform's API (YouTube Analytics). */
     API,
-
-    /** Imported by hand: points typed in, or read from a screenshot by the vision model. */
-    IMPORT,
 }

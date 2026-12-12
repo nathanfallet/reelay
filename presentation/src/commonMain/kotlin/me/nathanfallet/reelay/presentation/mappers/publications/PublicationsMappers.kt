@@ -1,5 +1,9 @@
 package me.nathanfallet.reelay.presentation.mappers.publications
 
+import me.nathanfallet.reelay.api.responses.metrics.RetentionCurveResponse
+import me.nathanfallet.reelay.api.responses.metrics.RetentionPointResponse
+import me.nathanfallet.reelay.domain.models.metrics.RetentionCurve
+
 import me.nathanfallet.reelay.api.responses.metrics.MetricValuesResponse
 import me.nathanfallet.reelay.api.responses.metrics.SnapshotResponse
 import me.nathanfallet.reelay.api.responses.publications.ComparisonResponse
@@ -44,6 +48,11 @@ fun MetricValues.toMetricValuesResponse() = MetricValuesResponse(
     completionRate = completionRate,
     skipRate = skipRate,
     trafficSources = trafficSources,
+)
+
+fun RetentionCurve.toRetentionCurveResponse() = RetentionCurveResponse(
+    id, publicationId, source.name, durationSeconds, capturedAt,
+    points.map { RetentionPointResponse(it.seconds, it.fraction, it.percent) },
 )
 
 fun MetricSnapshot.toSnapshotResponse() = SnapshotResponse(id, capturedAt, ageMinutes, checkpoint, values.toMetricValuesResponse())

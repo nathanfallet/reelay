@@ -28,7 +28,7 @@ class PublicationDispatcher(
                     return false
                 }
 
-            PublicationState.QUEUED, PublicationState.PUBLISHING -> Unit
+            PublicationState.QUEUED, PublicationState.PUBLISHING, PublicationState.AWAITING_CREATOR -> Unit
             else -> return false
         }
         publicationsRepository.setNextAttempt(publication.id, now + lease)

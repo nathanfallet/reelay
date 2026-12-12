@@ -59,6 +59,48 @@ class PublishPublicationUseCaseTest {
     }
 
     @Test
+    fun `an inbox draft is checked again until the platform gives the posted video`() = runTest {
+        val id = queued()
+        adapter.publishResults += { PublishOutcome.AwaitingCreator("draft-1", "In the inbox.", checkAfter = 10.minutes) }
+        adapter.publishResults += { throw PlatformException.Transient("503") }
+        adapter.publishResults += { PublishOutcome.Published("tt-1", null, f.clock.now) }
+
+        f.publish(id)
+        val awaiting = f.publications.publications.getValue(id)
+        assertEquals(PublicationState.AWAITING_CREATOR, awaiting.state)
+        assertEquals(f.clock.now + 10.minutes, awaiting.nextAttemptAt)
+
+        f.clock.advance(11.minutes)
+        f.dispatchDue()
+        f.publish(id)
+        val stillAwaiting = f.publications.publications.getValue(id)
+        assertEquals(PublicationState.AWAITING_CREATOR, stillAwaiting.state, "a passing error keeps the draft waiting")
+        assertEquals(0, stillAwaiting.attempts)
+
+        f.clock.advance(31.minutes)
+        f.dispatchDue()
+        f.publish(id)
+
+        assertEquals("draft-1", adapter.publishRequests.last().progress)
+        val published = f.publications.publications.getValue(id)
+        assertEquals(PublicationState.PUBLISHED, published.state)
+        assertEquals("tt-1", published.remoteId)
+    }
+
+    @Test
+    fun `a draft with nothing left to check is not called again`() = runTest {
+        val id = queued()
+        adapter.publishResults += { PublishOutcome.AwaitingCreator("draft-1", "In the inbox.") }
+
+        f.publish(id)
+        f.clock.advance(1.hours)
+        f.dispatchDue()
+
+        assertNull(f.publications.publications.getValue(id).nextAttemptAt)
+        assertEquals(1, adapter.publishRequests.size)
+    }
+
+    @Test
     fun `a rate limit waits as long as the platform asks, without spending an attempt`() = runTest {
         val id = queued()
         adapter.publishResults += { throw PlatformException.RateLimited("Too many calls.", 1.hours) }

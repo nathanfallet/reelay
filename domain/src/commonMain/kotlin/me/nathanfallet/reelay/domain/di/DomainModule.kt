@@ -63,7 +63,9 @@ val domainModule: Module = module {
     // Metrics and alerts
     single { PlatformSessions(get(), get()) }
     single<DetectThrottlingUseCase> { DetectThrottlingUseCaseImpl(get(), get(), get(), get(), get()) }
-    single<CaptureSnapshotUseCase> { CaptureSnapshotUseCaseImpl(get(), get(), get(), get(), get(), get()) }
+    single<CaptureRetentionUseCase> { CaptureRetentionUseCaseImpl(get(), get(), get(), get(), get(), get()) }
+    single<ListRetentionCurvesUseCase> { ListRetentionCurvesUseCaseImpl(get()) }
+    single<CaptureSnapshotUseCase> { CaptureSnapshotUseCaseImpl(get(), get(), get(), get(), get(), get(), get()) }
     single<DispatchDueSnapshotsUseCase> { DispatchDueSnapshotsUseCaseImpl(get(), get()) }
     single<GetPublicationMetricsUseCase> { GetPublicationMetricsUseCaseImpl(get()) }
     single { PublicationStatsAssembler(get(), get(), get()) }

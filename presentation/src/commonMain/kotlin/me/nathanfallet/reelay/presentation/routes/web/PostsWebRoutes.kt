@@ -171,6 +171,9 @@ fun Route.postsWebRoutes(dependencies: DashboardWebRoutesDependencies) = with(de
                             it.toRow(format, byId[it.accountId], label, metrics[it.id].orEmpty().lastOrNull())
                         },
                         chartJson = growthChartJson(detail.publications.map { accountLabel(it.accountId) to metrics[it.id].orEmpty() }),
+                        retentionJson = retentionChartJson(detail.publications.mapNotNull { publication ->
+                            publications.listRetentionCurvesUseCase(publication.id).firstOrNull()?.let { accountLabel(publication.accountId) to it }
+                        }),
                         snapshots = detail.publications.flatMap { publication ->
                             metrics[publication.id].orEmpty().map { s ->
                                 SnapshotRowView(

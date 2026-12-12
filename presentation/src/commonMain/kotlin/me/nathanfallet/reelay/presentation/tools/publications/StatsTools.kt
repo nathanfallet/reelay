@@ -1,6 +1,7 @@
 package me.nathanfallet.reelay.presentation.tools.publications
 
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import me.nathanfallet.reelay.api.responses.metrics.RetentionCurvesResponse
 import me.nathanfallet.reelay.api.responses.metrics.SnapshotsResponse
 import me.nathanfallet.reelay.api.responses.publications.PublicationStatsListResponse
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
@@ -8,6 +9,8 @@ import me.nathanfallet.reelay.presentation.extensions.parsePlatform
 import me.nathanfallet.reelay.presentation.extensions.parsePublicationStates
 import me.nathanfallet.reelay.presentation.mappers.publications.toComparisonResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationStatsResponse
+import me.nathanfallet.reelay.presentation.mappers.publications.toRetentionCurveResponse
+import me.nathanfallet.reelay.presentation.routes.publications.NO_RETENTION
 import me.nathanfallet.reelay.presentation.mappers.publications.toSnapshotResponse
 import me.nathanfallet.reelay.presentation.routes.publications.PublicationsRoutesDependencies
 import me.nathanfallet.reelay.presentation.tools.*
@@ -47,6 +50,21 @@ fun Server.statsTools(dependencies: PublicationsRoutesDependencies) = with(depen
         val id = request.requireLong("publicationId")
         val snapshot = captureSnapshotUseCase(id, scheduled = false) ?: return@tool toolError("Publication $id is not live.")
         toolJson(snapshot.toSnapshotResponse())
+    }
+    tool(
+        name = "get_retention_curve",
+        description = "The retention curves of a publication, newest first: 100 points evenly spread over the " +
+                "video, each the percent of viewers still watching (above 100 when they rewatch). Read from the " +
+                "YouTube Analytics API at D+3, D+7 and weekly; refresh=true reads it now. Instagram and TikTok " +
+                "expose no retention curve, so they have none.",
+        inputSchema = schema(required = listOf("publicationId")) {
+            integerProperty("publicationId", "The publication id.")
+            booleanProperty("refresh", "Read the curve from the platform now first (default false).")
+        },
+    ) { request ->
+        val id = request.requireLong("publicationId")
+        if (request.boolean("refresh") == true) captureRetentionUseCase(id) ?: return@tool toolError(NO_RETENTION)
+        toolJson(RetentionCurvesResponse(listRetentionCurvesUseCase(id).map { it.toRetentionCurveResponse() }))
     }
     tool(
         name = "top_posts",

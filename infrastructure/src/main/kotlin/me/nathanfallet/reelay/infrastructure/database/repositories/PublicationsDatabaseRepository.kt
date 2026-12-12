@@ -155,7 +155,9 @@ class PublicationsDatabaseRepository(
     override suspend fun listDueForPublishing(now: Instant, limit: Int): List<Publication> =
         transactionManager.suspendTransaction {
             val dueScheduled = (Publications.state eq PublicationState.SCHEDULED) and (Publications.scheduledAt lessEq now)
-            val dueResume = (Publications.state inList listOf(PublicationState.QUEUED, PublicationState.PUBLISHING)) and
+            // A draft in the creator's inbox is checked again until the platform shows the posted video.
+            val resumable = listOf(PublicationState.QUEUED, PublicationState.PUBLISHING, PublicationState.AWAITING_CREATOR)
+            val dueResume = (Publications.state inList resumable) and
                 (Publications.nextAttemptAt lessEq now)
             Publications.selectAll()
                 .where { dueScheduled or dueResume }

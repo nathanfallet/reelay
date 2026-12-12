@@ -38,6 +38,8 @@ import me.nathanfallet.reelay.infrastructure.messaging.handlers.JobsHandler
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactory
 import me.nathanfallet.reelay.infrastructure.observability.TelemetryFactoryImpl
 import me.nathanfallet.reelay.infrastructure.platforms.instagram.InstagramAdapter
+import me.nathanfallet.reelay.infrastructure.platforms.tiktok.TikTokAdapter
+import me.nathanfallet.reelay.infrastructure.platforms.youtube.YouTubeAdapter
 import me.nathanfallet.reelay.infrastructure.scheduling.Scheduler
 import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKey
 import me.nathanfallet.reelay.infrastructure.secrets.EncryptionKeyLoader
@@ -141,6 +143,8 @@ val Application.infrastructureModule: Module
                 PlatformAdapters(
                     listOf(
                         InstagramAdapter(get(), get()),
+                        YouTubeAdapter(get(), get(), get()),
+                        TikTokAdapter(get(), get(), get()),
                     )
                 )
             }

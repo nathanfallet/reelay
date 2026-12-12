@@ -1,10 +1,11 @@
 // Reusable multi-line time chart. No external libs.
 //
 // Config: a container `<div class="rank-chart" data-chart='{...}'>` whose JSON is
-//   { "yInvert": bool,
+//   { "yInvert": bool, "xUnit"?: "seconds", "vSuffix"?: "%",
 //     "series": [{ "label", "color", "points": [{ "t": epochMs, "v": num }], "country"?, "badge"? }],
 //     "filters": { "country"?: bool, "period"?: [days], "top"?: [rankThresholds] } }
-// `yInvert` puts smaller values on top (ranks: #1 at the top). The legend shows each series' `badge`
+// `t` is an epoch in ms, or seconds into a video with `xUnit: "seconds"` (retention curves); `vSuffix`
+// follows each value in the tooltip. `yInvert` puts smaller values on top (ranks: #1 at the top). The legend shows each series' `badge`
 // (e.g. its current rank) and toggles the line. Any declared `filters` render as controls in the chart
 // card header (a `.chart-controls` slot): a country selector, a Top-N segmented control (rank charts),
 // and a period (day-window) segmented control — so the same component serves other charts (e.g. a
@@ -75,6 +76,10 @@
         var all = (data.series || []).filter(function (s) { return s.points && s.points.length; });
         if (!all.length) return;
         var invert = data.yInvert === true;
+        var fmtX = data.xUnit === "seconds"
+            ? function (t) { return (Math.round(t * 10) / 10) + " s"; }
+            : fmtDate;
+        var vSuffix = data.vSuffix || "";
         var filters = data.filters || {};
 
         // Each series' current value = its newest point (drives the Top-N filter). Latest overall t sets
@@ -191,7 +196,7 @@
             for (var k = 0; k < ticks; k++) {
                 var tt = xMin + (xMax - xMin) * (ticks === 1 ? 0.5 : k / (ticks - 1));
                 var tl = el("text", {x: xScale(tt), y: H - 8, class: "chart-axis", "text-anchor": "middle"});
-                tl.textContent = fmtDate(tt);
+                tl.textContent = fmtX(tt);
                 gx.appendChild(tl);
             }
             svg.appendChild(gx);
@@ -237,7 +242,7 @@
             hover.style.visibility = "visible";
             tip.innerHTML = '<span class="chart-tip-k"><span class="chart-tip-dot" style="background:' +
                 best.s.color + '"></span>' + escapeHtml(best.s.label) + '</span><span class="chart-tip-v">' +
-                (invert ? "#" : "") + best.p.v + ' · ' + fmtDate(best.p.t) + '</span>';
+                (invert ? "#" : "") + best.p.v + vSuffix + ' · ' + fmtX(best.p.t) + '</span>';
             tip.style.display = "block";
             tip.style.left = (best.x / W * rect.width) + "px";
             tip.style.top = (best.y / H * rect.height) + "px";

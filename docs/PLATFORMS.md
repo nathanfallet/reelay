@@ -24,7 +24,7 @@ documentation wins: please open an issue or a pull request.
 | **AI-generated label** | ✅ `is_ai_generated` | ⚠️ `is_aigc` on Direct Post only (the creator sets it for inbox drafts) | ✅ `status.containsSyntheticMedia` |
 | **Native scheduling** | ❌ → reelay's own queue | ❌ → reelay's own queue | ✅ `status.publishAt` (reelay uses its own queue anyway, for one cadence guard across platforms) |
 | **Metrics** | ✅ `views`, `reach`, `likes`, `comments`, `shares`, `saved`, `reposts`, `total_interactions`, `ig_reels_avg_watch_time`, `ig_reels_video_view_total_time`, `reels_skip_rate`; up to 48 h lag | ⚠️ Display API: `view_count`, `like_count`, `comment_count`, `share_count` (public videos only) | ✅ Data API counts (near real time) + Analytics `views`, `engagedViews`, watch time, `averageViewDuration`, `averageViewPercentage`, `shares`, `subscribersGained` (48–72 h lag) |
-| **Retention curve** | ❌ → screenshot import | ❌ → screenshot import | ✅ `elapsedVideoTimeRatio` × `audienceWatchRatio` (100 points; Shorts support not documented) |
+| **Retention curve** | ❌ | ❌ | ✅ `elapsedVideoTimeRatio` × `audienceWatchRatio` (100 points; Shorts support not documented) |
 | **Traffic sources** | ❌ per reel | ⚠️ Business API only (`impression_sources`) | ✅ `insightTrafficSourceType` (incl. `SHORTS`) |
 | **Followers gained per post** | ❌ for reels | ❌ | ✅ `subscribersGained` |
 | **Read comments** | ✅ `GET /{media-id}/comments` | ⚠️ Business API only | ✅ `commentThreads.list` |
@@ -62,9 +62,10 @@ documentation wins: please open an issue or a pull request.
 - **Metrics are snapshots.** Instagram lags up to 48 h and YouTube Analytics 48–72 h. Snapshots are
   taken at H+1, H+2, H+6, H+24, D+3, D+7, then weekly. Each snapshot stores whatever the platform
   returned at that moment, and a metric the platform does not provide stays `null`, never `0`.
-- **Retention curves** come from the YouTube Analytics API where available. Otherwise they come from a
-  screenshot import (Instagram Insights, TikTok Studio) read by a vision model.
+- **API or nothing.** Every number comes from an official API, read in the background. Retention curves
+  come from the YouTube Analytics API only; Instagram and TikTok expose none, so they have none.
 - **TikTok starts with inbox drafts.** reelay uploads the video and the creator taps "post" in the app.
-  The caption has to be pasted by hand, so reelay shows it. Every publication records its method
-  (`API_DIRECT`, `INBOX_DRAFT`, `MANUAL`), so reach can be compared by method before asking for an
-  audit.
+  The caption has to be pasted in the app, so reelay shows it. reelay then follows the draft through
+  `status/fetch` until TikTok gives the public video id, and measures it from there by itself. Every
+  publication records its method (`API_DIRECT`, `INBOX_DRAFT`, `MANUAL`), so reach can be compared by
+  method before asking for an audit.

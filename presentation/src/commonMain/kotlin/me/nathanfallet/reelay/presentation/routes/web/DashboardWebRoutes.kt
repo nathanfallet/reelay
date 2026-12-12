@@ -13,6 +13,7 @@ import me.nathanfallet.reelay.domain.models.comments.CommentDetail
 import me.nathanfallet.reelay.domain.models.comments.CommentReplyState
 import me.nathanfallet.reelay.domain.models.metrics.MetricSnapshot
 import me.nathanfallet.reelay.domain.models.metrics.PublicationStats
+import me.nathanfallet.reelay.domain.models.metrics.RetentionCurve
 import me.nathanfallet.reelay.domain.models.platforms.PlatformException
 import me.nathanfallet.reelay.domain.models.publications.Publication
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
@@ -24,6 +25,7 @@ import me.nathanfallet.reelay.presentation.routes.media.MediaRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.posts.PostsRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.publications.PublicationsRoutesDependencies
 import me.nathanfallet.reelay.presentation.views.*
+import kotlin.math.roundToInt
 
 /** Everything the dashboard pages read and do: the same bundles as the REST routes and MCP tools. */
 data class DashboardWebRoutesDependencies(
@@ -214,9 +216,37 @@ internal fun CommentDetail.toView(
     )
 }
 
+/** The retention chart of a post: the latest curve of each publication that has one (YouTube). */
+internal fun retentionChartJson(curves: List<Pair<String, RetentionCurve>>): String? {
+    if (curves.isEmpty()) return null
+    val lines = curves.mapIndexed { index, (label, curve) ->
+        buildJsonObject {
+            put("label", label)
+            put("color", CHART_PALETTE[index % CHART_PALETTE.size])
+            put("badge", "${(curve.points.last().percent * 10).roundToInt() / 10.0} % at the end")
+            putJsonArray("points") {
+                curve.points.forEach { p ->
+                    addJsonObject {
+                        put("t", (p.seconds * 10).roundToInt() / 10.0)
+                        put("v", (p.percent * 10).roundToInt() / 10.0)
+                    }
+                }
+            }
+        }
+    }
+    return buildJsonObject {
+        put("yInvert", false)
+        put("xUnit", "seconds")
+        put("vSuffix", " %")
+        put("series", JsonArray(lines))
+    }.toString()
+}
+
+private val CHART_PALETTE = listOf("#7c5cff", "#ff5c8a", "#2bb673", "#f5a524", "#3b82f6", "#14b8a6")
+
 /** The growth chart of a post: views over time, one line per publication. */
 internal fun growthChartJson(series: List<Pair<String, List<MetricSnapshot>>>): String? {
-    val palette = listOf("#7c5cff", "#ff5c8a", "#2bb673", "#f5a524", "#3b82f6", "#14b8a6")
+    val palette = CHART_PALETTE
     val lines = series.mapIndexedNotNull { index, (label, snapshots) ->
         val points = snapshots.mapNotNull { s -> s.values.views?.let { s.capturedAt.toEpochMilliseconds() to it } }
         if (points.isEmpty()) return@mapIndexedNotNull null

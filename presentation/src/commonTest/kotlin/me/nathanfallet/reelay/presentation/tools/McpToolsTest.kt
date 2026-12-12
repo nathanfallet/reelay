@@ -34,7 +34,7 @@ class McpToolsTest {
     private val accounts = AccountsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     private val media = MediaRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk())
     private val posts = PostsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
-    private val publications = PublicationsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
+    private val publications = PublicationsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     private val comments = CommentsRoutesDependencies(mockk(), mockk(), mockk())
     private val alerts = AlertsRoutesDependencies(mockk(), mockk())
     private val settings = SettingsRoutesDependencies(mockk(), mockk())

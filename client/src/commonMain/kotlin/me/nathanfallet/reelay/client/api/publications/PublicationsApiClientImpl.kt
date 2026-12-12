@@ -8,6 +8,8 @@ import io.ktor.http.*
 import me.nathanfallet.reelay.api.resources.publications.CompareStatsApi
 import me.nathanfallet.reelay.api.resources.publications.PublicationsApi
 import me.nathanfallet.reelay.api.resources.publications.TopStatsApi
+import me.nathanfallet.reelay.api.responses.metrics.RetentionCurveResponse
+import me.nathanfallet.reelay.api.responses.metrics.RetentionCurvesResponse
 import me.nathanfallet.reelay.api.responses.metrics.SnapshotResponse
 import me.nathanfallet.reelay.api.responses.metrics.SnapshotsResponse
 import me.nathanfallet.reelay.api.responses.publications.ComparisonResponse
@@ -27,6 +29,10 @@ class PublicationsApiClientImpl(
     override suspend fun metrics(id: Long): SnapshotsResponse = client.get(PublicationsApi.Id.Metrics(publication(id))).body()
 
     override suspend fun refreshMetrics(id: Long): SnapshotResponse = client.post(PublicationsApi.Id.Metrics(publication(id))).body()
+
+    override suspend fun retention(id: Long): RetentionCurvesResponse = client.get(PublicationsApi.Id.Retention(publication(id))).body()
+
+    override suspend fun refreshRetention(id: Long): RetentionCurveResponse = client.post(PublicationsApi.Id.Retention(publication(id))).body()
 
     override suspend fun retry(id: Long): PublicationResponse = client.post(PublicationsApi.Id.Retry(publication(id))).body()
 

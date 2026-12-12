@@ -26,6 +26,7 @@ class CaptureSnapshotUseCaseImpl(
     private val platformSessions: PlatformSessions,
     private val detectThrottlingUseCase: DetectThrottlingUseCase,
     private val runtimeSettings: RuntimeSettings,
+    private val captureRetentionUseCase: CaptureRetentionUseCase? = null,
     private val clock: Clock = Clock.System,
 ) : CaptureSnapshotUseCase {
 
@@ -38,9 +39,11 @@ class CaptureSnapshotUseCaseImpl(
         if (!scheduled) return capture(publication, checkpoint = null)
         return try {
             val publishedAt = publication.publishedAt ?: clock.now()
-            val snapshot = capture(publication, SnapshotSchedule.labelFor(clock.now() - publishedAt))
+            val checkpoint = SnapshotSchedule.labelFor(clock.now() - publishedAt)
+            val snapshot = capture(publication, checkpoint)
             scheduleNext(publication)
             detectThrottlingUseCase(publication.id)
+            if (checkpoint != null && (checkpoint in RETENTION_CHECKPOINTS || checkpoint.startsWith("W"))) captureRetention(publication)
             snapshot
         } catch (e: CancellationException) {
             throw e
@@ -58,6 +61,21 @@ class CaptureSnapshotUseCaseImpl(
             null
         } catch (e: Exception) {
             retryAt(publication, clock.now() + 15.minutes)
+        }
+    }
+
+    /**
+     * Platform retention curves lag two to three days (YouTube Analytics): read one at D+3, D+7 and
+     * weekly. A failure there never costs the metrics reading.
+     */
+    private suspend fun captureRetention(publication: Publication) {
+        val capture = captureRetentionUseCase ?: return
+        try {
+            capture(publication.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The next checkpoint tries again.
         }
     }
 
@@ -91,6 +109,10 @@ class CaptureSnapshotUseCaseImpl(
     private suspend fun retryAt(publication: Publication, at: kotlin.time.Instant): MetricSnapshot? {
         publicationsRepository.setNextSnapshot(publication.id, at)
         return null
+    }
+
+    companion object {
+        private val RETENTION_CHECKPOINTS = setOf("D3", "D7")
     }
 
 }

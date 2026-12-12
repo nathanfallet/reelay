@@ -45,6 +45,13 @@
                 </div>
             </#if>
 
+            <#if view.retentionJson??>
+                <div class="card chart-card">
+                    <div class="card-head chart-head"><span>Retention: viewers still watching</span><div class="chart-controls"></div></div>
+                    <div class="rank-chart" data-chart="${view.retentionJson}"></div>
+                </div>
+            </#if>
+
             <#if (view.snapshots?size > 0)>
                 <div class="card">
                     <div class="card-head">Metric readings</div>

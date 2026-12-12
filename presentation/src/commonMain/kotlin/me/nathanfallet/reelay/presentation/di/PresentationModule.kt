@@ -25,7 +25,7 @@ val presentationModule: Module = module {
     single { AccountsRoutesDependencies(get(), get(), get(), get(), get(), get()) }
     single { MediaRoutesDependencies(get(), get(), get(), get(), get()) }
     single { PostsRoutesDependencies(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    single { PublicationsRoutesDependencies(get(), get(), get(), get(), get(), get()) }
+    single { PublicationsRoutesDependencies(get(), get(), get(), get(), get(), get(), get(), get()) }
     single { CommentsRoutesDependencies(get(), get(), get()) }
     single { AlertsRoutesDependencies(get(), get()) }
     // The MCP server (single source of the tool catalog: mounted at /mcp and read by the guide page).

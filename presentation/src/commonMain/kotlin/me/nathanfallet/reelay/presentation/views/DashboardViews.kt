@@ -151,6 +151,7 @@ data class PostDetailView(
     val media: List<MediaView>,
     val publications: List<PublicationRowView>,
     val chartJson: String?,
+    val retentionJson: String?,
     val snapshots: List<SnapshotRowView>,
     val triggers: List<TriggerView>,
     val deliveries: List<DeliveryView>,

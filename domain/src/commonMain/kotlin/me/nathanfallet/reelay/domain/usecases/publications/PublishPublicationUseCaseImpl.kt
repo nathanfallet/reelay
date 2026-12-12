@@ -42,7 +42,7 @@ class PublishPublicationUseCaseImpl(
                 publication = publication.copy(state = PublicationState.PUBLISHING)
             }
 
-            PublicationState.PUBLISHING -> Unit
+            PublicationState.PUBLISHING, PublicationState.AWAITING_CREATOR -> Unit
             else -> return
         }
 
@@ -119,7 +119,7 @@ class PublishPublicationUseCaseImpl(
                 state = PublicationState.AWAITING_CREATOR,
                 progress = outcome.progress,
                 error = null,
-                nextAttemptAt = null,
+                nextAttemptAt = outcome.checkAfter?.let { now + it },
             )
         }
         publicationsRepository.update(updated.copy(updatedAt = now))
@@ -127,9 +127,11 @@ class PublishPublicationUseCaseImpl(
 
     private suspend fun retryLater(publication: Publication, delay: Duration, reason: String?, countsAsAttempt: Boolean) {
         val now = clock.now()
+        // A draft already in the creator's inbox stays there while reelay looks for the posted video.
+        val awaiting = publication.state == PublicationState.AWAITING_CREATOR
         publicationsRepository.update(
             publication.copy(
-                state = PublicationState.PUBLISHING,
+                state = if (awaiting) PublicationState.AWAITING_CREATOR else PublicationState.PUBLISHING,
                 attempts = publication.attempts + if (countsAsAttempt) 1 else 0,
                 error = reason,
                 nextAttemptAt = now + delay,
@@ -139,6 +141,10 @@ class PublishPublicationUseCaseImpl(
     }
 
     private suspend fun retryOrFail(publication: Publication, reason: String) {
+        if (publication.state == PublicationState.AWAITING_CREATOR) {
+            // Looking for a posted draft never gives up on a passing error: the draft itself is fine.
+            return retryLater(publication, AWAITING_RETRY, reason, countsAsAttempt = false)
+        }
         val attempts = publication.attempts + 1
         if (attempts >= MAX_ATTEMPTS) {
             fail(publication.copy(attempts = attempts), "$reason (gave up after $attempts attempts)")
@@ -166,6 +172,7 @@ class PublishPublicationUseCaseImpl(
     companion object {
         const val MAX_ATTEMPTS = 5
         private val BACKOFF = listOf(1.minutes, 5.minutes, 15.minutes, 30.minutes)
+        private val AWAITING_RETRY = 30.minutes
     }
 
 }

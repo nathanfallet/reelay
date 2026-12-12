@@ -32,7 +32,11 @@ sealed class PublishOutcome {
     /** Started, still processing on the platform: call again after [retryAfter] with [progress]. */
     data class InProgress(val progress: String, val retryAfter: Duration) : PublishOutcome()
 
-    /** Delivered to the creator's inbox (draft): a human finishes it in the app. */
-    data class AwaitingCreator(val progress: String, val message: String) : PublishOutcome()
+    /**
+     * Delivered to the creator's inbox (draft): a human finishes it in the app. When [checkAfter] is
+     * set, the adapter is called again then (with [progress]) to find the video once it is posted, and
+     * answers [Published] when the platform's API gives it.
+     */
+    data class AwaitingCreator(val progress: String, val message: String, val checkAfter: Duration? = null) : PublishOutcome()
 
 }

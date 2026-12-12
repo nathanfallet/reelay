@@ -40,3 +40,25 @@ data class SnapshotResponse(
 
 @Serializable
 data class SnapshotsResponse(val snapshots: List<SnapshotResponse>)
+
+/** A point of a retention curve: [seconds] into the video ([fraction] of it), [percent] of viewers still watching. */
+@Serializable
+data class RetentionPointResponse(val seconds: Double, val fraction: Double, val percent: Double)
+
+/**
+ * A retention curve read from the platform's API (YouTube only: Instagram and TikTok expose none).
+ * [points] has 100 points evenly spread over the video, comparable between videos of any length;
+ * [percent] can exceed 100 when viewers rewatch.
+ */
+@Serializable
+data class RetentionCurveResponse(
+    val id: Long,
+    val publicationId: Long,
+    val source: String,
+    val durationSeconds: Double,
+    val capturedAt: Instant,
+    val points: List<RetentionPointResponse>,
+)
+
+@Serializable
+data class RetentionCurvesResponse(val curves: List<RetentionCurveResponse>)
