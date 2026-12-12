@@ -1,0 +1,63 @@
+package me.nathanfallet.reelay.presentation.routes.publications
+
+import io.ktor.http.*
+import io.ktor.server.resources.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import me.nathanfallet.reelay.api.resources.publications.CompareStatsApi
+import me.nathanfallet.reelay.api.resources.publications.PublicationsApi
+import me.nathanfallet.reelay.api.resources.publications.TopStatsApi
+import me.nathanfallet.reelay.api.responses.metrics.SnapshotsResponse
+import me.nathanfallet.reelay.api.responses.publications.PublicationStatsListResponse
+import me.nathanfallet.reelay.domain.models.publications.PublicationState
+import me.nathanfallet.reelay.domain.usecases.metrics.*
+import me.nathanfallet.reelay.domain.usecases.publications.RetryPublicationUseCase
+import me.nathanfallet.reelay.presentation.extensions.postAction
+import me.nathanfallet.reelay.presentation.extensions.parseIds
+import me.nathanfallet.reelay.presentation.extensions.parsePlatform
+import me.nathanfallet.reelay.presentation.extensions.parsePublicationStates
+import me.nathanfallet.reelay.presentation.mappers.publications.toComparisonResponse
+import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationResponse
+import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationStatsResponse
+import me.nathanfallet.reelay.presentation.mappers.publications.toSnapshotResponse
+
+/** Use cases the publication and stats surfaces need. Shared by the HTTP routes here and the MCP tools. */
+data class PublicationsRoutesDependencies(
+    val listPublicationStatsUseCase: ListPublicationStatsUseCase,
+    val getPublicationMetricsUseCase: GetPublicationMetricsUseCase,
+    val captureSnapshotUseCase: CaptureSnapshotUseCase,
+    val retryPublicationUseCase: RetryPublicationUseCase,
+    val topPublicationsUseCase: TopPublicationsUseCase,
+    val comparePublicationsUseCase: ComparePublicationsUseCase,
+)
+
+fun Route.publicationsRoutes(dependencies: PublicationsRoutesDependencies) = with(dependencies) {
+    get<PublicationsApi> { params ->
+        val states = parsePublicationStates(params.states) ?: setOf(PublicationState.PUBLISHED)
+        val stats = listPublicationStatsUseCase(states, params.accountId, parsePlatform(params.platform), params.limit)
+        call.respond(PublicationStatsListResponse(stats.map { it.toPublicationStatsResponse() }))
+    }
+    get<PublicationsApi.Id.Metrics> { params ->
+        call.respond(SnapshotsResponse(getPublicationMetricsUseCase(params.parent.id).map { it.toSnapshotResponse() }))
+    }
+    postAction<PublicationsApi.Id.Metrics> { params ->
+        val snapshot = captureSnapshotUseCase(params.parent.id, scheduled = false)
+            ?: return@postAction call.respond(HttpStatusCode.NotFound, "Publication ${params.parent.id} is not live")
+        call.respond(snapshot.toSnapshotResponse())
+    }
+    postAction<PublicationsApi.Id.Retry> { params ->
+        val publication = retryPublicationUseCase(params.parent.id)
+            ?: return@postAction call.respond(HttpStatusCode.NotFound, "Publication ${params.parent.id} not found")
+        call.respond(publication.toPublicationResponse())
+    }
+    get<TopStatsApi> { params ->
+        val top = topPublicationsUseCase(params.accountId, parsePlatform(params.platform), params.days, params.limit)
+        call.respond(PublicationStatsListResponse(top.map { it.toPublicationStatsResponse() }))
+    }
+    get<CompareStatsApi> { params ->
+        val comparison = comparePublicationsUseCase(
+            parseIds(params.publicationIds), params.accountId, parsePlatform(params.platform), params.ageHours, params.limit,
+        )
+        call.respond(comparison.toComparisonResponse())
+    }
+}

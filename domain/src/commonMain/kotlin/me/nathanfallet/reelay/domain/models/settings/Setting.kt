@@ -23,6 +23,11 @@ enum class Setting(
                 "from signed links under it. Leave empty to use the URL of the current request.",
         SettingType.URL,
     ),
+    TIME_ZONE(
+        "general.timeZone", SettingGroup.GENERAL, "Time zone",
+        "IANA time zone used to show and enter times in the dashboard (e.g. Europe/Paris, America/New_York). " +
+                "Leave empty to use the server's. The API and MCP always speak ISO-8601 instants.",
+    ),
 
     INSTAGRAM_APP_ID(
         "instagram.appId", SettingGroup.INSTAGRAM, "Instagram app ID",

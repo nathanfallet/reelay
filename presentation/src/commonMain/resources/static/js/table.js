@@ -5,7 +5,7 @@
 //  - <th class="filter"> also gets a dropdown of that column's distinct values.
 //  - A text search box filters all rows.
 //  - Sort value = a cell's data-sort attribute when present (use it for pills, bars, dates,
-//    "—"/"non ranké"), else the cell text (numeric when every value parses as a number).
+//    "—"/"n/a"), else the cell text (numeric when every value parses as a number).
 (function () {
     "use strict";
 
@@ -37,7 +37,7 @@
         var search = document.createElement("input");
         search.type = "search";
         search.className = "in table-search";
-        search.placeholder = "Filtrer…";
+        search.placeholder = "Filter…";
         bar.appendChild(search);
 
         var selects = []; // {index, el}

@@ -6,7 +6,20 @@ import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStreamableHttp
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import me.nathanfallet.reelay.presentation.routes.accounts.AccountsRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.alerts.AlertsRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.comments.CommentsRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.media.MediaRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.posts.PostsRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.publications.PublicationsRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.settings.SettingsRoutesDependencies
+import me.nathanfallet.reelay.presentation.tools.accounts.accountsTools
+import me.nathanfallet.reelay.presentation.tools.alerts.alertsTools
+import me.nathanfallet.reelay.presentation.tools.comments.commentsTools
+import me.nathanfallet.reelay.presentation.tools.media.mediaTools
+import me.nathanfallet.reelay.presentation.tools.posts.postsTools
+import me.nathanfallet.reelay.presentation.tools.posts.triggersTools
+import me.nathanfallet.reelay.presentation.tools.publications.statsTools
 import me.nathanfallet.reelay.presentation.tools.settings.settingsTools
 import org.koin.ktor.ext.get
 
@@ -23,12 +36,25 @@ const val MCP_SERVER_VERSION = "1.0.0"
  */
 fun mcpServer(
     settingsDependencies: SettingsRoutesDependencies,
+    accountsDependencies: AccountsRoutesDependencies,
+    mediaDependencies: MediaRoutesDependencies,
+    postsDependencies: PostsRoutesDependencies,
+    publicationsDependencies: PublicationsRoutesDependencies,
+    commentsDependencies: CommentsRoutesDependencies,
+    alertsDependencies: AlertsRoutesDependencies,
 ): Server = Server(
     Implementation(name = MCP_SERVER_NAME, version = MCP_SERVER_VERSION),
     ServerOptions(
         capabilities = ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = null)),
     ),
 ).apply {
+    accountsTools(accountsDependencies)
+    mediaTools(mediaDependencies)
+    postsTools(postsDependencies, publicationsDependencies)
+    statsTools(publicationsDependencies)
+    commentsTools(commentsDependencies)
+    triggersTools(postsDependencies)
+    alertsTools(alertsDependencies)
     settingsTools(settingsDependencies)
 }
 

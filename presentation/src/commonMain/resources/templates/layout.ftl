@@ -15,6 +15,7 @@
         <span class="brand-tag">short-video relay</span>
     </a>
     <nav class="nav">
+        <a href="/"<#if layout.activeNav == "overview"> class="active"</#if>>Overview</a>
         <a href="/posts"<#if layout.activeNav == "posts"> class="active"</#if>>Posts</a>
         <a href="/accounts"<#if layout.activeNav == "accounts"> class="active"</#if>>Accounts</a>
         <a href="/comments"<#if layout.activeNav == "comments"> class="active"</#if>>Comments</a>
@@ -28,6 +29,7 @@
 </main>
 <footer class="footer">reelay · self-hosted</footer>
 <script src="/js/table.js"></script>
+<script src="/js/chart.js"></script>
 </body>
 </html>
 </#macro>

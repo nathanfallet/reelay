@@ -70,7 +70,12 @@ class HttpMediaSources(
     override suspend fun fromPath(path: String): ImportedMedia {
         val file = File(path)
         require(file.isFile) { "No file at $path." }
-        return ImportedMedia(file.name, guessContentType(file.name), file.chunks())
+        val contentType = guessContentType(file.name)
+        // Only media files: an import must never become a way to read arbitrary files of the server.
+        require(contentType.startsWith("video/") || contentType.startsWith("image/")) {
+            "Only video and image files can be imported (mp4, mov, webm, jpg, png, webp)."
+        }
+        return ImportedMedia(file.name, contentType, file.chunks())
     }
 
     private fun File.chunks(): Flow<ByteArray> = flow {

@@ -32,8 +32,14 @@ val domainModule: Module = module {
     single<GetMediaUseCase> { GetMediaUseCaseImpl(get()) }
     single<DeleteMediaUseCase> { DeleteMediaUseCaseImpl(get(), get(), get()) }
     single<OpenMediaLinkUseCase> { OpenMediaLinkUseCaseImpl(get(), get()) }
+    single<ImportMediaUseCase> { ImportMediaUseCaseImpl(get(), get()) }
 
     // Accounts
+    single<ListAccountsUseCase> { ListAccountsUseCaseImpl(get()) }
+    single<GetAccountUseCase> { GetAccountUseCaseImpl(get()) }
+    single<UpdateAccountCadenceUseCase> { UpdateAccountCadenceUseCaseImpl(get()) }
+    single<DeleteAccountUseCase> { DeleteAccountUseCaseImpl(get()) }
+    single<ListPlatformsUseCase> { ListPlatformsUseCaseImpl(get()) }
     single<StartAccountConnectionUseCase> { StartAccountConnectionUseCaseImpl(get(), get()) }
     single<CompleteAccountConnectionUseCase> { CompleteAccountConnectionUseCaseImpl(get(), get(), get()) }
     single<RefreshAccountTokensUseCase> { RefreshAccountTokensUseCaseImpl(get(), get(), get()) }
@@ -60,6 +66,10 @@ val domainModule: Module = module {
     single<CaptureSnapshotUseCase> { CaptureSnapshotUseCaseImpl(get(), get(), get(), get(), get(), get()) }
     single<DispatchDueSnapshotsUseCase> { DispatchDueSnapshotsUseCaseImpl(get(), get()) }
     single<GetPublicationMetricsUseCase> { GetPublicationMetricsUseCaseImpl(get()) }
+    single { PublicationStatsAssembler(get(), get(), get()) }
+    single<ListPublicationStatsUseCase> { ListPublicationStatsUseCaseImpl(get(), get()) }
+    single<TopPublicationsUseCase> { TopPublicationsUseCaseImpl(get(), get()) }
+    single<ComparePublicationsUseCase> { ComparePublicationsUseCaseImpl(get(), get(), get()) }
     single<ListAlertsUseCase> { ListAlertsUseCaseImpl(get()) }
     single<AcknowledgeAlertUseCase> { AcknowledgeAlertUseCaseImpl(get()) }
 

@@ -9,6 +9,12 @@ import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import me.nathanfallet.reelay.api.Serialization
+import me.nathanfallet.reelay.client.api.accounts.AccountsApiClientImpl
+import me.nathanfallet.reelay.client.api.alerts.AlertsApiClientImpl
+import me.nathanfallet.reelay.client.api.comments.CommentsApiClientImpl
+import me.nathanfallet.reelay.client.api.media.MediaApiClientImpl
+import me.nathanfallet.reelay.client.api.posts.PostsApiClientImpl
+import me.nathanfallet.reelay.client.api.publications.PublicationsApiClientImpl
 import me.nathanfallet.reelay.client.api.settings.SettingsApiClientImpl
 
 /**
@@ -39,5 +45,11 @@ class ApiClientImpl(
     }
 
     override val settings = SettingsApiClientImpl(client)
+    override val accounts = AccountsApiClientImpl(client)
+    override val media = MediaApiClientImpl(client)
+    override val posts = PostsApiClientImpl(client)
+    override val publications = PublicationsApiClientImpl(client)
+    override val comments = CommentsApiClientImpl(client)
+    override val alerts = AlertsApiClientImpl(client)
 
 }

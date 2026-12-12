@@ -16,11 +16,8 @@ data class WebRoutesDependencies(
     val mcpServer: Server,
 )
 
-/** The server-rendered web UI shell: the home redirect and the MCP guide. */
+/** The MCP connection guide. The dashboard pages live in their own route files. */
 fun Route.webRoutes(dependencies: WebRoutesDependencies) = with(dependencies) {
-    get("/") {
-        call.respondRedirect("/posts")
-    }
     get("/mcp-guide") {
         val mcpUrl = "${call.requestBaseUrl()}/mcp"
         val protected = call.application.accessToken() != null

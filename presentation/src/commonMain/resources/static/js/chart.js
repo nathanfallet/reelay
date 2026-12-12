@@ -41,7 +41,7 @@
     }
 
     function periodLabel(days) {
-        return days <= 1 ? "24 h" : days + " j";
+        return days <= 1 ? "24 h" : days + " d";
     }
 
     // A segmented control. options = [{label, value}]; calls onPick(value) on click.
@@ -279,7 +279,7 @@
                 countries.sort();
                 var sel = document.createElement("select");
                 sel.className = "chart-select";
-                sel.appendChild(new Option("Tous les pays", ""));
+                sel.appendChild(new Option("All countries", ""));
                 countries.forEach(function (c) { sel.appendChild(new Option(c, c)); });
                 sel.addEventListener("change", function () { fCountry = sel.value; redraw(); });
                 controls.appendChild(sel);
@@ -287,7 +287,7 @@
         }
         if (filters.top && filters.top.length) {
             var topOpts = filters.top.map(function (n) { return {label: "Top " + n, value: n}; });
-            topOpts.push({label: "Tous", value: 0});
+            topOpts.push({label: "All", value: 0});
             controls.appendChild(segmented(topOpts, 0, function (val) { fTop = val; redraw(); }));
         }
         if (filters.period && filters.period.length) {
