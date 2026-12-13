@@ -10,7 +10,7 @@ data class LayoutView(
 data class LoginView(
     val layout: LayoutView,
     val next: String,
-    val error: Boolean,
+    val error: String?,
 )
 
 /** The Settings page: every runtime setting by group, and the redirect URIs to register. */

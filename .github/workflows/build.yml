@@ -21,15 +21,32 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       # Docker is available on the runner, so the Testcontainers MySQL checks run instead of skipping.
       - name: Run tests and generate coverage reports
-        run: ./gradlew jvmTest koverXmlReport
+        run: ./gradlew jvmTest test koverXmlReport
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
 
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+      # The subcharts are vendored in helm/reelay/charts, so nothing is downloaded here.
+      - name: Lint and render the chart
+        run: |
+          helm lint helm/reelay
+          helm template reelay helm/reelay > /dev/null
+          helm template reelay helm/reelay --set auth.existingSecret=reelay-auth \
+            --set mysql.enabled=false --set database.host=db --set database.existingSecret=db \
+            --set rabbitmq.enabled=false --set messaging.host=mq --set messaging.existingSecret=mq \
+            --set telemetry.otlpEndpoint=http://collector:4317 > /dev/null
+
   build:
     runs-on: ubuntu-latest
-    needs: test
+    needs: [ test, helm ]
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Checkout

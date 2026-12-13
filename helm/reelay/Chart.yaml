@@ -1,0 +1,23 @@
+apiVersion: v2
+name: reelay
+description: >-
+  reelay, a self-hosted tool to publish short videos on Instagram, YouTube and TikTok, measure them
+  over time and answer their comments, with its MySQL database and RabbitMQ in one release.
+type: application
+home: https://github.com/nathanfallet/reelay
+sources:
+  - https://github.com/nathanfallet/reelay
+# Version of the chart itself (bump it when the templates change).
+version: 0.1.0
+# The image follows `main` (tag `latest`); see values.yaml `image`.
+appVersion: "latest"
+
+dependencies:
+  - name: mysql
+    version: 9.19.1
+    repository: https://charts.bitnami.com/bitnami
+    condition: mysql.enabled
+  - name: rabbitmq
+    version: 16.0.0
+    repository: https://charts.bitnami.com/bitnami
+    condition: rabbitmq.enabled

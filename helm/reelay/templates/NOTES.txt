@@ -1,0 +1,22 @@
+reelay is deploying.
+
+1. Open it:
+{{- if .Values.ingress.enabled }}
+     http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+     kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "reelay.fullname" . }} 8090:{{ .Values.service.port }}
+     then http://localhost:8090
+{{- end }}
+
+2. Sign in with the access token:
+     kubectl -n {{ .Release.Namespace }} get secret {{ include "reelay.authSecret" . }} -o jsonpath='{.data.{{ .Values.auth.accessTokenKey }}}' | base64 -d; echo
+
+3. Back up the encryption key once (it seals the platform credentials and account tokens; without it
+   they cannot be read again):
+     kubectl -n {{ .Release.Namespace }} get secret {{ include "reelay.authSecret" . }} -o yaml > reelay-secret-backup.yaml
+
+4. In Settings, enter your Instagram / YouTube / TikTok app credentials; the page shows the exact OAuth
+   redirect URIs to register. Then connect your accounts from Accounts.
+
+After a push to main, roll the newest image out with:
+     kubectl -n {{ .Release.Namespace }} rollout restart deployment/{{ include "reelay.fullname" . }}

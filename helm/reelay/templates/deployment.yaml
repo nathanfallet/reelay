@@ -1,0 +1,145 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "reelay.fullname" . }}
+  labels:
+    {{- include "reelay.labels" . | nindent 4 }}
+spec:
+  # One instance: it runs the scheduler, and the media volume is mounted by one pod.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "reelay.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        # Restart the pod when the auth Secret managed by the chart changes.
+        checksum/auth: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum | trunc 16 }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "reelay.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        # reelay migrates the database and opens its queues at startup: wait until both answer.
+        - name: wait-for-mysql
+          image: {{ .Values.waitImage }}
+          command: [ 'sh', '-c', 'until nc -z {{ include "reelay.database.host" . }} {{ include "reelay.database.port" . }}; do echo "waiting for MySQL"; sleep 2; done' ]
+        - name: wait-for-rabbitmq
+          image: {{ .Values.waitImage }}
+          command: [ 'sh', '-c', 'until nc -z {{ include "reelay.messaging.host" . }} {{ include "reelay.messaging.port" . }}; do echo "waiting for RabbitMQ"; sleep 2; done' ]
+      containers:
+        - name: reelay
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8090
+              protocol: TCP
+          env:
+            - name: TZ
+              value: {{ .Values.timeZone | quote }}
+            - name: JAVA_TOOL_OPTIONS
+              value: {{ .Values.javaOpts | quote }}
+            - name: REELAY_ENV
+              value: production
+            {{- if .Values.telemetry.otlpEndpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.telemetry.otlpEndpoint | quote }}
+            {{- else }}
+            - name: OTEL_SDK_DISABLED
+              value: "true"
+            {{- end }}
+            - name: REELAY_PORT
+              value: "8090"
+            - name: REELAY_TRUST_PROXY
+              value: {{ .Values.trustProxy | quote }}
+            # Database
+            - name: REELAY_DB_PROTOCOL
+              value: mysql
+            - name: REELAY_DB_HOST
+              value: {{ include "reelay.database.host" . | quote }}
+            - name: REELAY_DB_PORT
+              value: {{ include "reelay.database.port" . | quote }}
+            - name: REELAY_DB_NAME
+              value: {{ include "reelay.database.name" . | quote }}
+            - name: REELAY_DB_USER
+              value: {{ include "reelay.database.user" . | quote }}
+            - name: REELAY_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reelay.database.passwordSecret" . }}
+                  key: {{ include "reelay.database.passwordKey" . }}
+            # Message broker
+            - name: REELAY_RABBITMQ_HOST
+              value: {{ include "reelay.messaging.host" . | quote }}
+            - name: REELAY_RABBITMQ_PORT
+              value: {{ include "reelay.messaging.port" . | quote }}
+            - name: REELAY_RABBITMQ_USER
+              value: {{ include "reelay.messaging.user" . | quote }}
+            - name: REELAY_RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reelay.messaging.passwordSecret" . }}
+                  key: {{ include "reelay.messaging.passwordKey" . }}
+            # Access token and encryption key
+            - name: REELAY_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reelay.authSecret" . }}
+                  key: {{ .Values.auth.accessTokenKey }}
+            - name: REELAY_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "reelay.authSecret" . }}
+                  key: {{ .Values.auth.encryptionKeyKey }}
+            # Media files
+            - name: REELAY_MEDIA_DIR
+              value: /data/media
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "reelay.claimName" . }}
+          {{- else }}
+          emptyDir: { }
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

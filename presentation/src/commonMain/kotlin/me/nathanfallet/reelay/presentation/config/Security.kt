@@ -2,6 +2,8 @@ package me.nathanfallet.reelay.presentation.config
 
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.plugins.*
+import io.ktor.server.plugins.forwardedheaders.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import java.security.MessageDigest
@@ -16,14 +18,22 @@ const val SESSION_COOKIE = "reelay_session"
  */
 private val openPrefixes = listOf("/health", "/login", "/css/", "/js/", "/oauth/", "/media-files/")
 
+/** Host names that mean "this machine": reelay may run without an access token only for them. */
+private val localHosts = setOf("localhost", "127.0.0.1", "::1", "[::1]", "0:0:0:0:0:0:0:1")
+
 /**
- * Optional access gate. Without `REELAY_ACCESS_TOKEN`, reelay is a local tool: no auth, and
- * the MCP endpoint only answers local hosts. With it, every other request needs
+ * The access gate. Without `REELAY_ACCESS_TOKEN`, reelay is a local tool: no auth, and only requests
+ * addressed to this machine (localhost) are served, so a tunnel or a public address left without a
+ * token shows an explanation instead of the dashboard. With it, every other request needs
  * `Authorization: Bearer <token>` (API, MCP) or the session cookie set by the login form (web UI).
+ *
+ * With `security.trustProxy`, the X-Forwarded-* headers of the reverse proxy are read first, so the
+ * request's scheme, host and client address are the ones the browser used.
  */
 fun Application.configureSecurity() {
+    if (trustProxy()) install(XForwardedHeaders)
     rejectCrossSiteWrites()
-    val accessToken = accessToken() ?: return
+    val accessToken = accessToken() ?: return requireLocalWithoutToken()
     val expected = digest(accessToken)
     intercept(ApplicationCallPipeline.Plugins) {
         val path = call.request.path()
@@ -43,6 +53,25 @@ fun Application.configureSecurity() {
         } else {
             call.respond(HttpStatusCode.Unauthorized, "A valid access token is required.")
         }
+        finish()
+    }
+}
+
+/**
+ * Without an access token, anything addressed to another host than this machine (a tunnel, a domain,
+ * a LAN address) is refused: an open dashboard holds the publishing rights of every connected account.
+ * The probe stays open for orchestrators.
+ */
+private fun Application.requireLocalWithoutToken() {
+    intercept(ApplicationCallPipeline.Plugins) {
+        if (call.request.path() == "/health") return@intercept
+        val host = call.request.origin.serverHost.lowercase()
+        if (host in localHosts) return@intercept
+        call.respondText(
+            "reelay is reached at $host without an access token. Set REELAY_ACCESS_TOKEN to serve it " +
+                    "beyond localhost: every page, API call and MCP request will then need it.",
+            status = HttpStatusCode.ServiceUnavailable,
+        )
         finish()
     }
 }
@@ -75,6 +104,10 @@ private fun sameHostDefaultPort(origin: String, host: String): Boolean {
     val url = runCatching { Url(origin) }.getOrNull() ?: return false
     return "${url.host}:${url.port}".equals(host, ignoreCase = true)
 }
+
+/** Whether reelay sits behind a trusted reverse proxy whose X-Forwarded-* headers it reads. */
+fun Application.trustProxy(): Boolean =
+    environment.config.propertyOrNull("security.trustProxy")?.getString()?.toBooleanStrictOrNull() ?: false
 
 /** The configured access token, or null when reelay runs open (local use). */
 fun Application.accessToken(): String? =

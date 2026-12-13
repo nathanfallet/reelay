@@ -86,9 +86,14 @@ It is stored in the database, and secrets are sealed with the encryption key.
 | `REELAY_ENCRYPTION_KEY_FILE` | `./data/encryption.key` | Where the generated key is kept when `REELAY_ENCRYPTION_KEY` is empty |
 | `REELAY_ACCESS_TOKEN` | empty | When set, every page, API call and MCP request needs it (login form, or `Authorization: Bearer …`) |
 | `REELAY_MEDIA_DIR` | `./data/media` | Where uploaded videos and images are kept |
+| `REELAY_TRUST_PROXY` | `false` | Read the `X-Forwarded-*` headers of a reverse proxy (scheme, host, client address). Only set it when reelay is reachable through that proxy alone. |
+| `OTEL_*` | | Standard OpenTelemetry variables: traces and metrics go over OTLP to `OTEL_EXPORTER_OTLP_ENDPOINT` (default `localhost:4317`); `OTEL_SDK_DISABLED=true` turns them off |
 
-**Set `REELAY_ACCESS_TOKEN` as soon as reelay is reachable from outside your machine.** The health
-check, the OAuth callbacks and the signed media links stay open, because the platforms call them.
+**Set `REELAY_ACCESS_TOKEN` as soon as reelay is reachable from outside your machine.** Without it,
+reelay only answers requests addressed to `localhost`: reached under any other name (a server address,
+a tunnel), it refuses with a 503 that says to set the token. The health check, the OAuth callbacks and
+the signed media links stay open, because the platforms call them. After 10 wrong tokens in 15
+minutes, the login form refuses that address for a while.
 
 ## Make reelay reachable over HTTPS
 
@@ -96,12 +101,73 @@ Instagram downloads the media to publish from a URL, and Instagram and TikTok on
 redirect URIs. So, to use those two platforms, reelay must be reachable from the internet over HTTPS.
 YouTube works on `localhost`.
 
-- On a server, put reelay behind your usual reverse proxy with a certificate.
+- On a server, put reelay behind your usual reverse proxy with a certificate, and set
+  `REELAY_TRUST_PROXY=true` so reelay sees the real scheme and client address. On Kubernetes, use the
+  Helm chart below.
 - On your own machine, use a tunnel (Cloudflare Tunnel, ngrok, Tailscale Funnel…) to port 8090.
 
 Then set **Settings → General → Public base URL** to that HTTPS URL, for example
 `https://reelay.example.com`. The OAuth redirect URIs and the signed media links are built from it.
 Also set `REELAY_ACCESS_TOKEN`.
+
+## Deploy on Kubernetes (Helm)
+
+The chart in [`helm/reelay`](helm/reelay) runs reelay with its own MySQL and RabbitMQ (Bitnami
+subcharts), a volume for the media, and an ingress with TLS. It needs an ingress controller and, for
+the certificate, cert-manager or an existing TLS secret.
+
+Write your own values file, for example `my-values.yaml`:
+
+```yaml
+ingress:
+  className: nginx
+  host: reelay.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt   # your issuer
+  tls:
+    enabled: true
+    secretName: reelay-tls
+```
+
+Then install it:
+
+```shell
+helm install reelay ./helm/reelay -n reelay --create-namespace -f my-values.yaml
+```
+
+The values worth knowing (see [`values.yaml`](helm/reelay/values.yaml) for all of them):
+
+| Value | Default | Purpose |
+|---|---|---|
+| `ingress.host`, `ingress.className`, `ingress.annotations` | `reelay.example.com`, empty, nginx upload limits | Public address; the nginx annotations allow 1 GB uploads |
+| `ingress.tls.enabled` / `ingress.tls.secretName` | `true` / `reelay-tls` | HTTPS certificate secret |
+| `auth.accessToken` / `auth.encryptionKey` | generated | Leave empty to have them generated once and kept across upgrades |
+| `auth.existingSecret` | empty | Use your own secret (keys `access-token` and `encryption-key`) instead |
+| `persistence.size` | `20Gi` | Media volume; kept when the release is uninstalled |
+| `mysql.enabled` / `rabbitmq.enabled` | `true` | Set to `false` and fill `database.*` / `messaging.*` to use servers you already run |
+| `telemetry.otlpEndpoint` | empty | OTLP collector for traces and metrics; empty turns telemetry off |
+| `image.tag` / `image.pullPolicy` | `latest` / `Always` | `latest` is published on every push to `main` |
+
+Read the generated access token, to log in:
+
+```shell
+kubectl -n reelay get secret reelay -o jsonpath='{.data.access-token}' | base64 -d
+```
+
+**Back up the encryption key** outside the cluster: without it, the platform secrets and account
+tokens stored in the database can't be read back.
+
+```shell
+kubectl -n reelay get secret reelay -o jsonpath='{.data.encryption-key}' | base64 -d
+```
+
+Then set **Settings → General → Public base URL** to `https://` + your host.
+
+To update reelay after a push to `main`, restart it: it pulls the newest image.
+
+```shell
+kubectl -n reelay rollout restart deployment/reelay
+```
 
 ## Connect the platforms
 

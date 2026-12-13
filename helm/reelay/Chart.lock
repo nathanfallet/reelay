@@ -1,0 +1,9 @@
+dependencies:
+- name: mysql
+  repository: https://charts.bitnami.com/bitnami
+  version: 9.19.1
+- name: rabbitmq
+  repository: https://charts.bitnami.com/bitnami
+  version: 16.0.0
+digest: sha256:77ce7587c0d202dedd0a8f2626641f3cf0e97d6f21176bfc0706ae48cce3ece3
+generated: "2026-12-14T00:01:39.578303+01:00"

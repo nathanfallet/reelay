@@ -1,0 +1,182 @@
+# reelay: the app, its MySQL database and its RabbitMQ, in one release.
+#
+# The minimum to set is `ingress.host` (and how its TLS certificate is obtained). Everything about the
+# platforms (Meta / Google / TikTok app credentials) is entered afterwards on the Settings page of the
+# dashboard and stored sealed in the database: nothing about them goes here.
+
+image:
+  repository: nathanfallet/reelay
+  # `latest` follows `main`: CI publishes it on every push. With pullPolicy Always,
+  # `kubectl rollout restart deployment/<release>` picks up the newest image.
+  # Pin a version tag here for reproducible deployments.
+  tag: latest
+  pullPolicy: Always
+
+imagePullSecrets: [ ]
+nameOverride: ""
+fullnameOverride: ""
+
+# Access to the dashboard, the REST API and the MCP server, and the key that seals the platform secrets
+# and account tokens in the database. Left empty, both are generated at the first install and kept on
+# every upgrade (the Secret is also kept on uninstall). Read the token with:
+#   kubectl get secret <release> -o jsonpath='{.data.access-token}' | base64 -d
+# Back the encryption key up: without it, the stored credentials and tokens cannot be read.
+auth:
+  # Any long random string, e.g. `openssl rand -base64 32`.
+  accessToken: ""
+  # Base64 of 32 random bytes: `openssl rand -base64 32`.
+  encryptionKey: ""
+  # Or a Secret you manage yourself (then the two values above are ignored).
+  existingSecret: ""
+  accessTokenKey: access-token
+  encryptionKeyKey: encryption-key
+
+# Time zone of the JVM (logs). The dashboard has its own time zone setting.
+timeZone: "Etc/UTC"
+
+# Read the X-Forwarded-* headers of the ingress controller, so reelay knows it is served over https
+# at ingress.host (OAuth redirect URIs, Secure cookie, client address for the login throttle).
+# Set to false if reelay is exposed without a proxy in front.
+trustProxy: true
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: ""
+  # The address reelay is served at. OAuth redirect URIs are built from it (https).
+  host: reelay.example.com
+  annotations:
+    # Videos are uploaded through the dashboard and the API: up to 1 GB, possibly slowly.
+    nginx.ingress.kubernetes.io/proxy-body-size: "1g"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+    nginx.ingress.kubernetes.io/client-body-timeout: "600"
+    # With cert-manager, name your issuer here and keep tls.enabled:
+    # cert-manager.io/cluster-issuer: letsencrypt
+  tls:
+    # Instagram and TikTok only accept HTTPS redirect URIs: keep TLS on for a public address.
+    enabled: true
+    # The Secret holding the certificate (created by cert-manager, or one you copy in).
+    secretName: reelay-tls
+
+# Uploaded media files (the videos and images to publish).
+persistence:
+  enabled: true
+  size: 20Gi
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  # Use a claim you created yourself instead.
+  existingClaim: ""
+  # Keep the claim when the release is uninstalled.
+  keep: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+# Extra JVM options; the heap follows the container memory limit.
+javaOpts: "-XX:MaxRAMPercentage=75"
+
+# OpenTelemetry traces and metrics over OTLP. Empty endpoint: telemetry is off.
+# Example: http://otel-collector.monitoring:4317 (other OTEL_* variables can go in extraEnv).
+telemetry:
+  otlpEndpoint: ""
+
+# /health answers 200 when the database and RabbitMQ are reachable.
+livenessProbe:
+  initialDelaySeconds: 30
+  periodSeconds: 30
+  failureThreshold: 10
+  httpGet:
+    path: /health
+    port: http
+readinessProbe:
+  initialDelaySeconds: 20
+  periodSeconds: 15
+  failureThreshold: 2
+  httpGet:
+    path: /health
+    port: http
+
+# Image of the init containers that wait for MySQL and RabbitMQ before reelay starts.
+waitImage: busybox:1.37
+
+extraEnv: [ ]
+podAnnotations: { }
+podLabels: { }
+podSecurityContext: { }
+securityContext: { }
+nodeSelector: { }
+tolerations: [ ]
+affinity: { }
+
+# External MySQL, used when mysql.enabled=false. The Secret must hold the password.
+database:
+  host: ""
+  port: 3306
+  name: reelay
+  user: reelay
+  existingSecret: ""
+  passwordKey: mysql-password
+
+# External RabbitMQ, used when rabbitmq.enabled=false. The Secret must hold the password.
+messaging:
+  host: ""
+  port: 5672
+  user: reelay
+  existingSecret: ""
+  passwordKey: rabbitmq-password
+
+# The Bitnami sub-charts below pull their images from bitnamilegacy/.
+global:
+  security:
+    allowInsecureImages: true
+
+# Bundled MySQL (Bitnami sub-chart, MySQL 8.0). reelay connects as auth.username to auth.database;
+# the passwords are generated at install into the <release>-mysql Secret and kept on upgrade.
+mysql:
+  enabled: true
+  image:
+    repository: bitnamilegacy/mysql
+  auth:
+    database: reelay
+    username: reelay
+    existingSecret: ""
+  primary:
+    persistence:
+      enabled: true
+      size: 8Gi
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 1Gi
+
+# Bundled RabbitMQ (Bitnami sub-chart), one node: the background jobs (publishing, metric
+# snapshots, comment polling, retries). The password is generated at install into the
+# <release>-rabbitmq Secret and kept on upgrade.
+rabbitmq:
+  enabled: true
+  image:
+    repository: bitnamilegacy/rabbitmq
+  replicaCount: 1
+  clustering:
+    enabled: false
+  auth:
+    username: reelay
+  persistence:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
