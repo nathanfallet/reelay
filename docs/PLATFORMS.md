@@ -6,7 +6,7 @@ and reelay never asks an adapter for something it did not declare.
 
 The detailed notes, with a source link for every claim, live next to this file:
 
-- [Instagram Platform](platforms/instagram.md) — Instagram API with Instagram Login (`graph.instagram.com`, v27.0)
+- [Instagram Platform](platforms/instagram.md) — Instagram API with Unified Login (`graph.facebook.com`, new Meta apps) or with Instagram Login (`graph.instagram.com`, older apps), v27.0
 - [TikTok for Developers](platforms/tiktok.md) — Login Kit, Content Posting API, Display API (+ Business API notes)
 - [YouTube](platforms/youtube.md) — Data API v3 + Analytics API v2
 

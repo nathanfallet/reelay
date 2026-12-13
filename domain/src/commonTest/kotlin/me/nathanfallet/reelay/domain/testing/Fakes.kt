@@ -347,7 +347,7 @@ class FakePlatformAdapter(
         AuthorizationRequest("https://${platform.slug}.example/authorize?state=$state")
 
     override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?) =
-        ConnectedAccount("remote-$code", "user-$code", null, null, AccountTokens("token-$code"))
+        listOf(ConnectedAccount("remote-$code", "user-$code", null, null, AccountTokens("token-$code")))
 
     override suspend fun refreshTokens(account: Account, tokens: AccountTokens) = tokens.copy(accessToken = tokens.accessToken + "+")
     override fun nextTokenRefresh(tokens: AccountTokens, now: Instant): Instant? = null

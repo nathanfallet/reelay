@@ -28,6 +28,44 @@ Source shorthand used below:
 
 ---
 
+## 0. Update: new Meta apps only offer Unified Login
+
+Since late October 2026, a newly created Meta app shows "API setup with Instagram login is not
+available for newer apps. Your app uses API setup with Unified login instead." Existing Instagram
+Login apps keep working, with no end date announced. reelay supports both: Unified Login when the
+**Unified login configuration ID** setting is set, Instagram Login otherwise. Each account keeps the
+setup that connected it (`AccountTokens.kind`).
+
+Unified Login, per [UL-START], [UL-AUTH], [UL-MIGRATE], [IGL-MIGRATE]:
+
+- Requires the use case "Manage messaging & content on Instagram", an app owned by a **business
+  portfolio**, Facebook Login for Business, and a **configuration** (`config_id`) created under
+  *API setup with Unified login > Configure your app > Create new configuration*. The default
+  configuration grants `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`,
+  `instagram_content_publish` (+ ads permissions); `instagram_manage_insights` must be added with
+  *Edit permissions*. Saving the configuration grants Standard Access (people with a role on the app).
+- Login: `https://www.facebook.com/dialog/oauth?client_id=<Meta app ID>&config_id=…&redirect_uri=…&response_type=code`.
+  Clients may log in with Facebook or Instagram credentials.
+- Code exchange: `GET https://graph.facebook.com/v27.0/oauth/access_token` with the **Meta** app ID
+  and secret ("not your Instagram app ID and secret"). The result is a Business Integration System
+  User access token; "whether the access token expires depends on your configuration". reelay does not
+  refresh it (the BISU token management API needs `business_management`): choose a configuration whose
+  token never expires, or reconnect.
+- `/me` is the system user, not the Instagram account. The accounts shared during the login come from
+  `GET /me/assigned_instagram_accounts?fields=id,username` (one token covers all of them); this `id`
+  equals the `user_id` of Instagram Login.
+- Every call goes to `graph.facebook.com` with the Instagram account ID in the path instead of `/me`
+  (`/{ig-user-id}/media`, `/media_publish`, `/messages` for private replies, which also need
+  `instagram_manage_messages` [PRIV]). "Most request bodies stay the same."
+
+Sources: [UL-START] https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started ·
+[UL-AUTH] https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication ·
+[UL-MIGRATE] https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/migration ·
+[IGL-MIGRATE] https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide
+
+The sections below were written for Instagram Login; the endpoints, limits and metrics also apply to
+Unified Login with the host and path changes above.
+
 ## 1. Which API, OAuth, tokens, scopes
 
 ### 1.1 Three setups now exist (not two)

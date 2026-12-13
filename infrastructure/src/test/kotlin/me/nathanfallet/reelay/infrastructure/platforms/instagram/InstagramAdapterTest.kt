@@ -41,7 +41,10 @@ class InstagramAdapterTest {
     }
 
     /** A recorded request: method, path, query and form/JSON body. */
-    data class Call(val method: HttpMethod, val path: String, val query: Parameters, val body: String, val authorization: String?)
+    data class Call(
+        val method: HttpMethod, val path: String, val query: Parameters, val body: String, val authorization: String?,
+        val host: String = "",
+    )
 
     private val calls = mutableListOf<Call>()
     private val responses = ArrayDeque<Pair<(Call) -> Boolean, MockRequestHandleScope.(Call) -> HttpResponseData>>()
@@ -63,20 +66,29 @@ class InstagramAdapterTest {
             is OutgoingContent.ByteArrayContent -> content.bytes().decodeToString()
             else -> ""
         }
-        val call = Call(request.method, request.url.encodedPath, request.url.parameters, body, request.headers[HttpHeaders.Authorization])
+        val call = Call(
+            request.method, request.url.encodedPath, request.url.parameters, body, request.headers[HttpHeaders.Authorization],
+            request.url.host,
+        )
         calls += call
         val index = responses.indexOfFirst { it.first(call) }
         check(index >= 0) { "Unexpected call ${call.method.value} ${call.path}" }
         responses.removeAt(index).second(this, call)
     }
 
-    private val adapter = run {
+    private fun adapter(extra: Map<Setting, String> = emptyMap()): InstagramAdapter {
         val httpClient = HttpClient(engine)
         val settings = RuntimeSettings(
-            Settings(mapOf(Setting.INSTAGRAM_APP_ID to "app-id", Setting.INSTAGRAM_APP_SECRET to "app-secret"))
+            Settings(mapOf(Setting.INSTAGRAM_APP_ID to "app-id", Setting.INSTAGRAM_APP_SECRET to "app-secret") + extra)
         )
-        InstagramAdapter(httpClient, settings, InstagramGraph(httpClient, settings), clock)
+        return InstagramAdapter(httpClient, settings, InstagramGraph(httpClient, settings), clock)
     }
+
+    private val adapter = adapter()
+
+    /** An adapter set up for Unified login (a Meta app with a configuration ID). */
+    private val unified = adapter(mapOf(Setting.INSTAGRAM_CONFIG_ID to "config-42"))
+    private val unifiedTokens = AccountTokens("system-user-token", kind = InstagramAdapter.UNIFIED)
 
     private val account = Account(
         1, Platform.INSTAGRAM, "1784", "creator", null, null, AccountStatus.CONNECTED, null, null, null, null, null, now, now,
@@ -102,7 +114,7 @@ class InstagramAdapterTest {
         on(HttpMethod.Get, "/access_token") { json("""{"access_token":"long","token_type":"bearer","expires_in":5184000}""") }
         on(HttpMethod.Get, "/v27.0/me") { json("""{"user_id":"1784","username":"creator","name":"Creator","id":"999"}""") }
 
-        val connected = adapter.completeAuthorization("the-code#_", "https://reelay.example/oauth/instagram/callback", null)
+        val connected = adapter.completeAuthorization("the-code#_", "https://reelay.example/oauth/instagram/callback", null).single()
 
         assertEquals("1784", connected.remoteId)
         assertEquals("creator", connected.username)
@@ -303,6 +315,82 @@ class InstagramAdapterTest {
         assertEquals(2, problems.size)
         assertTrue(problems[0].contains("2,200") || problems[0].contains("2200"))
         assertTrue(problems[1].contains("at least 3 s"))
+    }
+
+
+    // ---- Unified login ----
+
+    @Test
+    fun `with a configuration ID, the login goes through Facebook Login for Business`() = runTest {
+        val url = Url(unified.authorizationRequest("https://reelay.example/oauth/instagram/callback", "xyz").url)
+
+        assertEquals("www.facebook.com", url.host)
+        assertEquals("/dialog/oauth", url.encodedPath)
+        assertEquals("app-id", url.parameters["client_id"])
+        assertEquals("config-42", url.parameters["config_id"])
+        assertEquals("code", url.parameters["response_type"])
+        assertEquals("https://reelay.example/oauth/instagram/callback", url.parameters["redirect_uri"])
+        assertEquals("xyz", url.parameters["state"])
+        assertNull(url.parameters["scope"], "the configuration holds the permissions")
+    }
+
+    @Test
+    fun `a Unified login connects every shared Instagram account with the system-user token`() = runTest {
+        on(HttpMethod.Get, "/v27.0/oauth/access_token") { json("""{"access_token":"system-user-token","token_type":"bearer"}""") }
+        on(HttpMethod.Get, "/v27.0/me/assigned_instagram_accounts") {
+            json("""{"data":[{"id":"1784","username":"brand"},{"id":"1785","username":"other_brand"}]}""")
+        }
+        on(HttpMethod.Get, "/v27.0/1784") { json("""{"id":"1784","username":"brand","name":"Brand","profile_picture_url":"https://cdn/p.jpg"}""") }
+        on(HttpMethod.Get, "/v27.0/1785") { json("""{"error":{"message":"Unsupported get request","code":100}}""", HttpStatusCode.BadRequest) }
+
+        val connected = unified.completeAuthorization("the-code", "https://reelay.example/oauth/instagram/callback", null)
+
+        assertEquals(listOf("1784", "1785"), connected.map { it.remoteId })
+        assertEquals(listOf("brand", "other_brand"), connected.map { it.username }, "the list's username when the profile can't be read")
+        assertEquals("Brand", connected[0].displayName)
+        connected.forEach {
+            assertEquals("system-user-token", it.tokens.accessToken)
+            assertEquals(InstagramAdapter.UNIFIED, it.tokens.kind)
+            assertNull(it.tokens.accessTokenExpiresAt)
+        }
+        val exchange = calls[0]
+        assertEquals("graph.facebook.com", exchange.host)
+        assertEquals("app-id", exchange.query["client_id"])
+        assertEquals("app-secret", exchange.query["client_secret"])
+        assertEquals("the-code", exchange.query["code"])
+        assertTrue(calls.drop(1).all { it.host == "graph.facebook.com" && it.authorization == "Bearer system-user-token" })
+        assertNull(unified.nextTokenRefresh(connected[0].tokens, now), "a system-user token is never refreshed")
+    }
+
+    @Test
+    fun `a Unified login that shares no Instagram account is refused`() = runTest {
+        on(HttpMethod.Get, "/v27.0/oauth/access_token") { json("""{"access_token":"system-user-token"}""") }
+        on(HttpMethod.Get, "/v27.0/me/assigned_instagram_accounts") { json("""{"data":[]}""") }
+
+        val error = assertFailsWith<PlatformException.Rejected> { unified.completeAuthorization("c", "https://reelay.example/cb", null) }
+        assertTrue(error.message!!.contains("no Instagram account"))
+    }
+
+    @Test
+    fun `an account connected with Unified login calls graph facebook com with its own id`() = runTest {
+        on(HttpMethod.Post, "/v27.0/1784/media") { json("""{"id":"container-1"}""") }
+        on(HttpMethod.Post, "/v27.0/1784/messages") { json("""{"recipient_id":"r","message_id":"m-1"}""") }
+
+        unified.publish(account, unifiedTokens, request(listOf(asset(1))))
+        val messageId = unified.sendPrivateReply(account, unifiedTokens, "c1", "Here is the link")
+
+        assertEquals("m-1", messageId)
+        assertTrue(calls.all { it.host == "graph.facebook.com" && it.authorization == "Bearer system-user-token" })
+        assertEquals(unifiedTokens, unified.refreshTokens(account, unifiedTokens))
+    }
+
+    @Test
+    fun `an account connected with Instagram login keeps graph instagram com and me`() = runTest {
+        on(HttpMethod.Post, "/v27.0/me/media") { json("""{"id":"container-1"}""") }
+
+        unified.publish(account, tokens, request(listOf(asset(1))))
+
+        assertEquals("graph.instagram.com", calls.single().host)
     }
 
 }

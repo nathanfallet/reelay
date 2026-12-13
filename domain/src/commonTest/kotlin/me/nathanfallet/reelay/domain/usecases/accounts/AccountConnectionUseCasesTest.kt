@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import me.nathanfallet.reelay.domain.models.accounts.Account
 import me.nathanfallet.reelay.domain.models.accounts.AccountStatus
 import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
+import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
 import me.nathanfallet.reelay.domain.models.accounts.OAuthState
 import me.nathanfallet.reelay.domain.models.alerts.AlertKind
 import me.nathanfallet.reelay.domain.models.platforms.Platform
@@ -48,15 +49,31 @@ class AccountConnectionUseCasesTest {
 
     @Test
     fun `connecting twice updates the same account`() = runTest {
-        val first = complete(Platform.INSTAGRAM, stateOf(start(Platform.INSTAGRAM, "https://r/cb")), "abc")
+        val first = complete(Platform.INSTAGRAM, stateOf(start(Platform.INSTAGRAM, "https://r/cb")), "abc").single()
         accounts.updateStatus(first.id, AccountStatus.NEEDS_REAUTH, "expired")
 
-        val again = complete(Platform.INSTAGRAM, stateOf(start(Platform.INSTAGRAM, "https://r/cb")), "abc")
+        val again = complete(Platform.INSTAGRAM, stateOf(start(Platform.INSTAGRAM, "https://r/cb")), "abc").single()
 
         assertEquals(first.id, again.id)
         assertEquals(AccountStatus.CONNECTED, again.status)
         assertEquals(clock.now + 168.hours, again.nextTokenRefreshAt)
         assertEquals(1, accounts.accounts.size)
+    }
+
+    @Test
+    fun `every account a login shares is connected`() = runTest {
+        val shared = object : me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter by FakePlatformAdapter() {
+            override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?) = listOf(
+                ConnectedAccount("remote-a", "brand_a", null, null, AccountTokens("token")),
+                ConnectedAccount("remote-b", "brand_b", null, null, AccountTokens("token")),
+            )
+        }
+        val useCase = CompleteAccountConnectionUseCaseImpl(PlatformAdapters(listOf(shared)), states, accounts, clock)
+
+        val connected = useCase(Platform.INSTAGRAM, stateOf(start(Platform.INSTAGRAM, "https://r/cb")), "abc")
+
+        assertEquals(listOf("brand_a", "brand_b"), connected.map { it.username })
+        assertEquals(2, accounts.accounts.size)
     }
 
     @Test

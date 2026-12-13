@@ -32,9 +32,13 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * Instagram, through the Instagram API with Instagram Login (graph.instagram.com): a professional
- * account connects with its Instagram credentials, no Facebook Page needed. See
- * docs/platforms/instagram.md for every endpoint and limit used here.
+ * Instagram professional accounts, no Facebook Page needed, through either login setup Meta offers:
+ * - **Unified login** (Meta apps created since late 2026, chosen when the configuration ID is set):
+ *   Facebook Login for Business with a `config_id`, a business system-user token, graph.facebook.com,
+ *   and the Instagram account ID in every path.
+ * - **Instagram login** (older apps): Instagram's own OAuth, a 60-day Instagram user token refreshed
+ *   weekly, graph.instagram.com and `/me`.
+ * Each account keeps the setup that connected it ([AccountTokens.kind]). Request bodies are the same.
  *
  * Publishing goes through containers: Instagram downloads each media from a signed reelay URL,
  * processes it, then the container is published. Each step is a resumable [PublishOutcome.InProgress]
@@ -46,6 +50,8 @@ class InstagramAdapter(
     private val graph: InstagramGraph = InstagramGraph(httpClient, runtimeSettings),
     private val clock: Clock = Clock.System,
 ) : PlatformAdapter {
+
+    private val facebookGraph = graph.onFacebook()
 
     override val platform = Platform.INSTAGRAM
 
@@ -96,6 +102,16 @@ class InstagramAdapter(
     // ---- Authorization ----
 
     override suspend fun authorizationRequest(redirectUri: String, state: String): AuthorizationRequest {
+        runtimeSettings.string(Setting.INSTAGRAM_CONFIG_ID)?.let { configId ->
+            val url = URLBuilder(graph.endpoints.facebookDialog).apply {
+                parameters.append("client_id", runtimeSettings.require(Setting.INSTAGRAM_APP_ID))
+                parameters.append("config_id", configId)
+                parameters.append("redirect_uri", redirectUri)
+                parameters.append("response_type", "code")
+                parameters.append("state", state)
+            }.buildString()
+            return AuthorizationRequest(url)
+        }
         val url = URLBuilder(graph.endpoints.authorize).apply {
             parameters.append("client_id", runtimeSettings.require(Setting.INSTAGRAM_APP_ID))
             parameters.append("redirect_uri", redirectUri)
@@ -106,7 +122,50 @@ class InstagramAdapter(
         return AuthorizationRequest(url)
     }
 
-    override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): ConnectedAccount {
+    override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): List<ConnectedAccount> =
+        if (runtimeSettings.string(Setting.INSTAGRAM_CONFIG_ID) != null) completeUnified(code, redirectUri)
+        else listOf(completeInstagramLogin(code, redirectUri))
+
+    /**
+     * Unified login: the code becomes a business system-user token (its expiry is set by the
+     * configuration), which covers every Instagram account shared during the login.
+     */
+    private suspend fun completeUnified(code: String, redirectUri: String): List<ConnectedAccount> {
+        val appId = runtimeSettings.require(Setting.INSTAGRAM_APP_ID)
+        val appSecret = runtimeSettings.require(Setting.INSTAGRAM_APP_SECRET)
+        val exchangeUrl = facebookGraph.url("oauth/access_token")
+        val exchanged = facebookGraph.call {
+            httpClient.get(exchangeUrl) {
+                parameter("client_id", appId)
+                parameter("client_secret", appSecret)
+                parameter("redirect_uri", redirectUri)
+                parameter("code", code)
+            }
+        }
+        val tokens = tokensFrom(exchanged, emptyList()).copy(kind = UNIFIED)
+        val shared = facebookGraph.get(
+            "me/assigned_instagram_accounts", tokens.accessToken, mapOf("fields" to "id,username", "limit" to "100"),
+        ).array("data").orEmpty().mapNotNull { it as? JsonObject }
+        if (shared.isEmpty()) throw PlatformException.Rejected(
+            "The login shared no Instagram account. Connect again and select your Instagram professional account."
+        )
+        return shared.mapNotNull { item ->
+            val id = item.string("id") ?: return@mapNotNull null
+            val profile = runCatching {
+                facebookGraph.get(id, tokens.accessToken, mapOf("fields" to "username,name,profile_picture_url"))
+            }.getOrNull()
+            ConnectedAccount(
+                remoteId = id,
+                username = profile?.string("username") ?: item.string("username") ?: "unknown",
+                displayName = profile?.string("name"),
+                profilePictureUrl = profile?.string("profile_picture_url"),
+                tokens = tokens,
+            )
+        }
+    }
+
+    /** Instagram login: a short-lived token, exchanged for a 60-day one, for the account that logged in. */
+    private suspend fun completeInstagramLogin(code: String, redirectUri: String): ConnectedAccount {
         val appId = runtimeSettings.require(Setting.INSTAGRAM_APP_ID)
         val appSecret = runtimeSettings.require(Setting.INSTAGRAM_APP_SECRET)
         val short = graph.call {
@@ -149,6 +208,8 @@ class InstagramAdapter(
     }
 
     override suspend fun refreshTokens(account: Account, tokens: AccountTokens): AccountTokens {
+        // A system-user token has no refresh grant: its configuration decides whether it ever expires.
+        if (tokens.kind == UNIFIED) return tokens
         val refreshed = graph.call {
             httpClient.get("${graph.endpoints.graph}/refresh_access_token") {
                 parameter("grant_type", "ig_refresh_token")
@@ -159,10 +220,11 @@ class InstagramAdapter(
     }
 
     /**
-     * Long-lived tokens last 60 days and can be refreshed once a day old: refresh weekly, earlier when
-     * the expiry comes first.
+     * Instagram login tokens last 60 days and can be refreshed once a day old: refresh weekly, earlier
+     * when the expiry comes first. Unified login tokens are never refreshed.
      */
-    override fun nextTokenRefresh(tokens: AccountTokens, now: Instant): Instant {
+    override fun nextTokenRefresh(tokens: AccountTokens, now: Instant): Instant? {
+        if (tokens.kind == UNIFIED) return null
         val weekly = now + 7.days
         val expiresAt = tokens.accessTokenExpiresAt ?: return weekly
         return minOf(weekly, maxOf(expiresAt - 3.days, now + 1.hours))
@@ -178,6 +240,18 @@ class InstagramAdapter(
         )
     }
 
+    /** Where an account's calls go: the API its tokens belong to, and the node standing for the account. */
+    private class Session(private val api: InstagramGraph, private val token: String, val owner: String) {
+        suspend fun get(path: String, params: Map<String, String> = emptyMap()) = api.get(path, token, params)
+        suspend fun getUrl(url: String) = api.getUrl(url, token)
+        suspend fun post(path: String, form: Map<String, String>) = api.post(path, token, form)
+        suspend fun postJson(path: String, body: JsonObject) = api.postJson(path, token, body)
+    }
+
+    private fun session(account: Account, tokens: AccountTokens): Session =
+        if (tokens.kind == UNIFIED) Session(facebookGraph, tokens.accessToken, account.remoteId)
+        else Session(graph, tokens.accessToken, "me")
+
     // ---- Publishing ----
 
     /** The containers created so far: the carousel children, then the container to publish. */
@@ -185,33 +259,33 @@ class InstagramAdapter(
     data class Progress(val children: List<String> = emptyList(), val container: String? = null)
 
     override suspend fun publish(account: Account, tokens: AccountTokens, request: PublishRequest): PublishOutcome {
-        val token = tokens.accessToken
+        val s = session(account, tokens)
         val progress = request.progress?.let { Json.decodeFromString<Progress>(it) } ?: Progress()
         val carousel = request.media.size > 1
 
         if (progress.container == null) {
             if (!carousel) {
-                val container = createReel(token, request)
+                val container = createReel(s, request)
                 return inProgress(Progress(container = container), PROCESSING_POLL)
             }
             if (progress.children.isEmpty()) {
-                val children = request.media.map { createCarouselItem(token, it) }
+                val children = request.media.map { createCarouselItem(s, it) }
                 return inProgress(Progress(children = children), PROCESSING_POLL)
             }
-            val statuses = progress.children.map { status(token, it) }
+            val statuses = progress.children.map { status(s, it) }
             statuses.firstOrNull { it.first !in setOf(FINISHED, IN_PROGRESS) }?.let { (code, detail) ->
                 throw failure(code, detail)
             }
             if (statuses.any { it.first != FINISHED }) return inProgress(progress, PROCESSING_POLL)
-            val parent = createCarousel(token, request, progress.children)
+            val parent = createCarousel(s, request, progress.children)
             return inProgress(progress.copy(container = parent), 10.seconds)
         }
 
-        val (code, detail) = status(token, progress.container)
+        val (code, detail) = status(s, progress.container)
         return when (code) {
-            FINISHED -> publishContainer(token, progress.container)
+            FINISHED -> publishContainer(s, progress.container)
             IN_PROGRESS -> inProgress(progress, PROCESSING_POLL)
-            PUBLISHED -> findPublished(token, request)
+            PUBLISHED -> findPublished(s, request)
             else -> throw failure(code, detail)
         }
     }
@@ -222,7 +296,7 @@ class InstagramAdapter(
     private fun publicUrl(media: PublishMedia): String = media.publicUrl
         ?: throw PlatformException.NotConfigured("Instagram downloads the media from a public URL: set the public base URL in the settings.")
 
-    private suspend fun createReel(token: String, request: PublishRequest): String {
+    private suspend fun createReel(s: Session, request: PublishRequest): String {
         val options = request.post.options
         val form = buildMap {
             put("media_type", "REELS")
@@ -234,11 +308,11 @@ class InstagramAdapter(
             options.trialReel?.let { put("trial_params", trialParams(it)) }
             if (options.aiGenerated) put("is_ai_generated", "true")
         }
-        return graph.post("me/media", token, form).string("id")
+        return s.post("${s.owner}/media", form).string("id")
             ?: throw PlatformException.Transient("Instagram did not return a container id.")
     }
 
-    private suspend fun createCarouselItem(token: String, media: PublishMedia): String {
+    private suspend fun createCarouselItem(s: Session, media: PublishMedia): String {
         val form = buildMap {
             put("is_carousel_item", "true")
             if (media.asset.kind == MediaKind.VIDEO) {
@@ -248,24 +322,24 @@ class InstagramAdapter(
                 put("image_url", publicUrl(media))
             }
         }
-        return graph.post("me/media", token, form).string("id")
+        return s.post("${s.owner}/media", form).string("id")
             ?: throw PlatformException.Transient("Instagram did not return a container id.")
     }
 
-    private suspend fun createCarousel(token: String, request: PublishRequest, children: List<String>): String {
+    private suspend fun createCarousel(s: Session, request: PublishRequest, children: List<String>): String {
         val form = buildMap {
             put("media_type", "CAROUSEL")
             put("children", children.joinToString(","))
             put("caption", request.post.fullCaption)
             if (request.post.options.aiGenerated) put("is_ai_generated", "true")
         }
-        return graph.post("me/media", token, form).string("id")
+        return s.post("${s.owner}/media", form).string("id")
             ?: throw PlatformException.Transient("Instagram did not return a container id.")
     }
 
     /** A container's `status_code`, with its detailed `status` (which carries the error, if any). */
-    private suspend fun status(token: String, container: String): Pair<String, String?> {
-        val json = graph.get(container, token, mapOf("fields" to "status_code,status"))
+    private suspend fun status(s: Session, container: String): Pair<String, String?> {
+        val json = s.get(container, mapOf("fields" to "status_code,status"))
         return (json.string("status_code") ?: IN_PROGRESS) to json.string("status")
     }
 
@@ -274,10 +348,10 @@ class InstagramAdapter(
         else -> PlatformException.Rejected("Instagram could not process the media ($code${detail?.let { ": $it" } ?: ""}).")
     }
 
-    private suspend fun publishContainer(token: String, container: String): PublishOutcome.Published {
-        val id = graph.post("me/media_publish", token, mapOf("creation_id" to container)).string("id")
+    private suspend fun publishContainer(s: Session, container: String): PublishOutcome.Published {
+        val id = s.post("${s.owner}/media_publish", mapOf("creation_id" to container)).string("id")
             ?: throw PlatformException.Transient("Instagram did not return the published media id.")
-        val media = runCatching { graph.get(id, token, mapOf("fields" to "permalink,timestamp")) }.getOrNull()
+        val media = runCatching { s.get(id, mapOf("fields" to "permalink,timestamp")) }.getOrNull()
         return PublishOutcome.Published(
             remoteId = id,
             remoteUrl = media?.string("permalink"),
@@ -286,8 +360,8 @@ class InstagramAdapter(
     }
 
     /** The container says PUBLISHED but the answer was lost: find the media among the latest ones. */
-    private suspend fun findPublished(token: String, request: PublishRequest): PublishOutcome.Published {
-        val recent = graph.get("me/media", token, mapOf("fields" to "id,permalink,timestamp,caption", "limit" to "10"))
+    private suspend fun findPublished(s: Session, request: PublishRequest): PublishOutcome.Published {
+        val recent = s.get("${s.owner}/media", mapOf("fields" to "id,permalink,timestamp,caption", "limit" to "10"))
         val since = request.publication.createdAt
         val match = recent.array("data").orEmpty().mapNotNull { it as? JsonObject }.firstOrNull {
             it.string("caption")?.trim() == request.post.fullCaption.trim() &&
@@ -303,14 +377,14 @@ class InstagramAdapter(
     }
 
     override suspend fun resolveManualPublication(account: Account, tokens: AccountTokens, reference: String): ResolvedPublication {
-        val token = tokens.accessToken
+        val s = session(account, tokens)
         val trimmed = reference.trim()
         val media = if (trimmed.all { it.isDigit() }) {
-            graph.get(trimmed, token, mapOf("fields" to "id,permalink,timestamp"))
+            s.get(trimmed, mapOf("fields" to "id,permalink,timestamp"))
         } else {
             val shortcode = SHORTCODE.find(trimmed)?.groupValues?.get(1)
                 ?: throw PlatformException.Rejected("Not an Instagram post URL: $trimmed")
-            findByShortcode(token, shortcode)
+            findByShortcode(s, shortcode)
                 ?: throw PlatformException.Rejected("This post is not among the latest media of @${account.username}.")
         }
         return ResolvedPublication(
@@ -320,14 +394,14 @@ class InstagramAdapter(
         )
     }
 
-    private suspend fun findByShortcode(token: String, shortcode: String): JsonObject? {
-        var page = graph.get("me/media", token, mapOf("fields" to "id,permalink,timestamp,shortcode", "limit" to "50"))
+    private suspend fun findByShortcode(s: Session, shortcode: String): JsonObject? {
+        var page = s.get("${s.owner}/media", mapOf("fields" to "id,permalink,timestamp,shortcode", "limit" to "50"))
         repeat(MAX_MEDIA_PAGES) {
             page.array("data").orEmpty().mapNotNull { it as? JsonObject }.firstOrNull {
                 it.string("shortcode") == shortcode || it.string("permalink")?.contains("/$shortcode") == true
             }?.let { return it }
             val next = page.obj("paging")?.string("next") ?: return null
-            page = graph.getUrl(next, token)
+            page = s.getUrl(next)
         }
         return null
     }
@@ -335,11 +409,11 @@ class InstagramAdapter(
     // ---- Measuring ----
 
     override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication): MetricValues {
-        val token = tokens.accessToken
+        val s = session(account, tokens)
         val id = publication.remoteId ?: throw PlatformException.Rejected("This publication has no Instagram id yet.")
-        val media = graph.get(id, token, mapOf("fields" to "media_type,like_count,comments_count"))
+        val media = s.get(id, mapOf("fields" to "media_type,like_count,comments_count"))
         val names = if (media.string("media_type") == "CAROUSEL_ALBUM") CAROUSEL_METRICS else REEL_METRICS
-        val values = insights(token, id, names)
+        val values = insights(s, id, names)
         fun count(name: String) = values[name]?.toLong()
         return MetricValues(
             views = count("views"),
@@ -364,12 +438,12 @@ class InstagramAdapter(
      * (never 0). When the batch is refused (a metric not available for this media), each metric is
      * asked alone and the refused ones are skipped.
      */
-    private suspend fun insights(token: String, id: String, names: List<String>): Map<String, Double> = try {
-        parseInsights(graph.get("$id/insights", token, mapOf("metric" to names.joinToString(","))))
+    private suspend fun insights(s: Session, id: String, names: List<String>): Map<String, Double> = try {
+        parseInsights(s.get("$id/insights", mapOf("metric" to names.joinToString(","))))
     } catch (e: PlatformException.Rejected) {
         names.mapNotNull { name ->
             try {
-                parseInsights(graph.get("$id/insights", token, mapOf("metric" to name)))[name]?.let { name to it }
+                parseInsights(s.get("$id/insights", mapOf("metric" to name)))[name]?.let { name to it }
             } catch (e: PlatformException.Rejected) {
                 null
             }
@@ -388,13 +462,13 @@ class InstagramAdapter(
     // ---- Comments ----
 
     override suspend fun fetchComments(account: Account, tokens: AccountTokens, publication: Publication): List<RemoteComment> {
-        val token = tokens.accessToken
+        val s = session(account, tokens)
         val id = publication.remoteId ?: return emptyList()
         var page = try {
-            graph.get("$id/comments", token, mapOf("fields" to COMMENT_FIELDS_WITH_REPLIES, "limit" to "50"))
+            s.get("$id/comments", mapOf("fields" to COMMENT_FIELDS_WITH_REPLIES, "limit" to "50"))
         } catch (e: PlatformException.Rejected) {
             // `from` is not always available: fall back to the username alone.
-            graph.get("$id/comments", token, mapOf("fields" to COMMENT_FIELDS_WITH_REPLIES.replace(",from", ""), "limit" to "50"))
+            s.get("$id/comments", mapOf("fields" to COMMENT_FIELDS_WITH_REPLIES.replace(",from", ""), "limit" to "50"))
         }
         val comments = mutableListOf<RemoteComment>()
         repeat(MAX_COMMENT_PAGES) {
@@ -406,7 +480,7 @@ class InstagramAdapter(
                 }
             }
             val next = page.obj("paging")?.string("next") ?: return comments
-            page = graph.getUrl(next, token)
+            page = s.getUrl(next)
         }
         return comments
     }
@@ -426,7 +500,7 @@ class InstagramAdapter(
     }
 
     override suspend fun replyToComment(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String =
-        graph.post("$commentRemoteId/replies", tokens.accessToken, mapOf("message" to text)).string("id")
+        session(account, tokens).post("$commentRemoteId/replies", mapOf("message" to text)).string("id")
             ?: throw PlatformException.Transient("Instagram did not return the reply id.")
 
     /** A private reply: one DM to the commenter, within 7 days of the comment. */
@@ -435,12 +509,17 @@ class InstagramAdapter(
             putJsonObject("recipient") { put("comment_id", commentRemoteId) }
             putJsonObject("message") { put("text", text) }
         }
-        return graph.postJson("me/messages", tokens.accessToken, body).string("message_id")
+        val s = session(account, tokens)
+        return s.postJson("${s.owner}/messages", body).string("message_id")
             ?: throw PlatformException.Transient("Instagram did not return the message id.")
     }
 
     companion object {
 
+        /** [AccountTokens.kind] of a Unified login token. */
+        const val UNIFIED = "unified"
+
+        /** The Instagram login scopes; with Unified login, the configuration holds the permissions. */
         val SCOPES = listOf(
             "instagram_business_basic",
             "instagram_business_content_publish",

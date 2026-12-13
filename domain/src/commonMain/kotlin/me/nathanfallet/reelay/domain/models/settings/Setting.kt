@@ -30,16 +30,24 @@ enum class Setting(
     ),
 
     INSTAGRAM_APP_ID(
-        "instagram.appId", SettingGroup.INSTAGRAM, "Instagram app ID",
-        "The Instagram app ID shown under Instagram > API setup with Instagram login (not the Meta app ID).",
+        "instagram.appId", SettingGroup.INSTAGRAM, "App ID",
+        "With Unified login (Meta apps created since late 2026): the Meta app ID, under App settings > Basic. " +
+                "With Instagram login (older apps): the Instagram app ID shown under API setup with Instagram login.",
     ),
     INSTAGRAM_APP_SECRET(
-        "instagram.appSecret", SettingGroup.INSTAGRAM, "Instagram app secret",
-        "The matching Instagram app secret.", secret = true,
+        "instagram.appSecret", SettingGroup.INSTAGRAM, "App secret",
+        "The secret matching the app ID above: the Meta app secret with Unified login, the Instagram app " +
+                "secret with Instagram login.", secret = true,
+    ),
+    INSTAGRAM_CONFIG_ID(
+        "instagram.configId", SettingGroup.INSTAGRAM, "Unified login configuration ID",
+        "The configuration created under API setup with Unified login > Configure your app. Set it to " +
+                "connect accounts with Unified login; leave it empty for Instagram login (older apps).",
     ),
     INSTAGRAM_API_VERSION(
         "instagram.apiVersion", SettingGroup.INSTAGRAM, "Graph API version",
-        "The graph.instagram.com version to call.", defaultValue = "v27.0",
+        "The Graph API version to call (graph.facebook.com with Unified login, graph.instagram.com with " +
+                "Instagram login).", defaultValue = "v27.0",
     ),
 
     TIKTOK_CLIENT_KEY(

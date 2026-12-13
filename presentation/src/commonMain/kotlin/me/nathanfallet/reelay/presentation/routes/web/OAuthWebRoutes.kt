@@ -55,8 +55,8 @@ fun Route.oAuthWebRoutes(dependencies: OAuthWebRoutesDependencies) = with(depend
             return@get call.respondRedirect(accountsPage("error", "${platform.label} did not send an authorization code."))
         }
         try {
-            val account = completeAccountConnectionUseCase(platform, state, code)
-            call.respondRedirect(accountsPage("connected", "@${account.username}"))
+            val accounts = completeAccountConnectionUseCase(platform, state, code)
+            call.respondRedirect(accountsPage("connected", accounts.joinToString(", ") { "@${it.username}" }))
         } catch (e: InvalidOAuthStateException) {
             call.respondRedirect(accountsPage("error", e.message.orEmpty()))
         } catch (e: PlatformException) {

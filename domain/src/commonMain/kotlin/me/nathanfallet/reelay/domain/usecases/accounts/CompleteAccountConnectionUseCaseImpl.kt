@@ -15,7 +15,7 @@ class CompleteAccountConnectionUseCaseImpl(
     private val clock: Clock = Clock.System,
 ) : CompleteAccountConnectionUseCase {
 
-    override suspend fun invoke(platform: Platform, state: String, code: String): Account {
+    override suspend fun invoke(platform: Platform, state: String, code: String): List<Account> {
         val now = clock.now()
         val started = oAuthStatesRepository.consume(state)
         if (started == null || started.platform != platform || started.createdAt < now - 1.hours) {
@@ -23,7 +23,7 @@ class CompleteAccountConnectionUseCaseImpl(
         }
         val adapter = platformAdapters.get(platform)
         val connected = adapter.completeAuthorization(code, started.redirectUri, started.codeVerifier)
-        return accountsRepository.upsertConnected(platform, connected, adapter.nextTokenRefresh(connected.tokens, now))
+        return connected.map { accountsRepository.upsertConnected(platform, it, adapter.nextTokenRefresh(it.tokens, now)) }
     }
 
 }

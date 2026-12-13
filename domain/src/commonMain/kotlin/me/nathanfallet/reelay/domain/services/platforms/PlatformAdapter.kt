@@ -53,8 +53,11 @@ interface PlatformAdapter {
     /** The URL to send the browser to, for [redirectUri] and the anti-CSRF [state]. */
     suspend fun authorizationRequest(redirectUri: String, state: String): AuthorizationRequest
 
-    /** Exchanges the callback's [code] for long-lived tokens, and reads who the account is. */
-    suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): ConnectedAccount
+    /**
+     * Exchanges the callback's [code] for long-lived tokens, and reads who the accounts are: usually
+     * one, several when the login shares more than one (never empty: throws instead).
+     */
+    suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): List<ConnectedAccount>
 
     /**
      * Renews [tokens] before they expire. Returns the new tokens (a platform may rotate the refresh

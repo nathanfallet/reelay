@@ -177,33 +177,52 @@ the Settings page shows the exact value.
 
 ### Instagram
 
-reelay uses the **Instagram API with Instagram Login**. It works with professional accounts (Business or
-Creator) and does not need a Facebook Page.
+reelay uses the Instagram API with professional accounts (Business or Creator). No Facebook Page is
+needed. Meta has two setups: **Unified login**, the only one offered to Meta apps created since late
+2026, and **Instagram login**, still available in older apps. The steps below are for Unified login;
+the dashboard is in English, so the labels are too.
 
 1. Switch each Instagram account to a **professional account** (Instagram app → Settings → Account type
    and tools).
-2. On [developers.facebook.com](https://developers.facebook.com/apps), create an app. Choose the use case
-   **"Manage messaging & content on Instagram"** (the app type is *Business*).
-3. In the app, open **Instagram → API setup with Instagram login**:
-   - Under **Set up Instagram business login**, add the redirect URI shown on reelay's Settings page
-     (`https://<your host>/oauth/instagram/callback`).
-   - Note the **Instagram app ID** and **Instagram app secret**. Use these, not the Meta app ID.
-4. Under **App roles → Roles**, add each Instagram account you will connect as an **Instagram tester**,
-   then accept the tester invitation while logged in to that Instagram account.
-5. In reelay, open **Settings → Instagram** and paste the app ID and app secret. Keep the Graph API
-   version at its default unless you know you need another one.
-6. Open **Accounts → Connect an Instagram account** and log in with Instagram.
+2. On [developers.facebook.com/apps](https://developers.facebook.com/apps), select **Create app**:
+   - Use case: **Manage messaging & content on Instagram**.
+   - Business portfolio: pick yours (or create one). Unified login requires the app to belong to one.
+3. In the app, open **Use cases** → **Manage messaging & content on Instagram** → **Customize** →
+   **API setup with Unified login**.
+4. Under **Configure your app**, select **Create new configuration**:
+   - Keep the Instagram account asset. The ad account can be skipped.
+   - With **Edit permissions**, keep `instagram_basic`, `instagram_content_publish`,
+     `instagram_manage_comments`, `instagram_manage_messages`, and add `instagram_manage_insights`
+     (statistics).
+   - Set the token expiration to **Never** if offered: reelay can't renew these tokens, so an
+     expiring one means reconnecting the account.
+   - Select **Use this configuration**, enter the redirect URL shown on reelay's Settings page
+     (`https://<your host>/oauth/instagram/callback`) under **Redirect URL**, and **Save**.
+   - Note the **configuration ID**.
+5. Under **Generate access tokens**, select **Add account** and invite each Instagram account as an
+   **Instagram Tester**. Accept the invitation on instagram.com, logged in to that account: **Settings**
+   → **Website permissions** → **Apps and websites** → **Tester invites**.
+6. Open **App settings** → **Basic** and note the **App ID** and **App secret** (the Meta ones).
+7. In reelay, open **Settings → Instagram** and fill in the **App ID**, **App secret** and **Unified
+   login configuration ID**. Keep the Graph API version at its default.
+8. Open **Accounts → Connect an Instagram account**, log in with Instagram or Facebook, and select the
+   Instagram account(s) to share. Each shared account is connected.
+
+Older app with **API setup with Instagram login**: leave the configuration ID empty and use the
+**Instagram app ID** and **Instagram app secret** shown on that page instead (not the Meta ones), with
+the same redirect URI under **Set up Instagram business login**. Its tokens last 60 days and reelay
+refreshes them in the background. Accounts already connected keep the setup they were connected with.
 
 Notes:
 
 - With **Standard Access** (the default), the app works for accounts that have a role on it, which
   covers your own accounts. You need Meta's App Review and Business Verification (*Advanced Access*)
   only to serve accounts you do not manage.
-- reelay polls comments instead of using webhooks, because Instagram comment webhooks need Advanced
-  Access.
+- reelay polls comments instead of using webhooks, so no webhook needs to be set up.
 - Instagram caps API-published posts per account per 24 hours (50 or 100, depending on the page of
   Meta's docs). reelay's cadence guard stays far below that.
-- Tokens last 60 days. reelay refreshes them in the background.
+- `Invalid platform app` when connecting means the app ID doesn't match the setup: the Meta app ID with
+  Unified login (configuration ID set), the Instagram app ID with Instagram login.
 
 ### YouTube
 

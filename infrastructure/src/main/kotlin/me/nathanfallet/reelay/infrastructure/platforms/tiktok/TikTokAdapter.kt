@@ -87,7 +87,7 @@ class TikTokAdapter(
         return AuthorizationRequest(url)
     }
 
-    override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): ConnectedAccount {
+    override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): List<ConnectedAccount> {
         val clientKey = runtimeSettings.require(Setting.TIKTOK_CLIENT_KEY)
         val clientSecret = runtimeSettings.require(Setting.TIKTOK_CLIENT_SECRET)
         val tokens = tokensFrom(
@@ -113,13 +113,13 @@ class TikTokAdapter(
             }
         }.obj("user") ?: throw PlatformException.Rejected("TikTok did not return the account.")
         val openId = user.string("open_id") ?: throw PlatformException.Rejected("TikTok did not return the account id.")
-        return ConnectedAccount(
+        return listOf(ConnectedAccount(
             remoteId = openId,
             username = user.string("username") ?: user.string("display_name") ?: openId,
             displayName = user.string("display_name"),
             profilePictureUrl = user.string("avatar_url"),
             tokens = tokens,
-        )
+        ))
     }
 
     override suspend fun refreshTokens(account: Account, tokens: AccountTokens): AccountTokens {

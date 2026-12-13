@@ -15,16 +15,21 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-/** Where the Instagram API lives (overridable in tests). */
+/**
+ * Where the Instagram API lives (overridable in tests): graph.instagram.com and Instagram's own login
+ * for Instagram login, graph.facebook.com and Facebook Login for Business for Unified login.
+ */
 data class InstagramEndpoints(
     val graph: String = "https://graph.instagram.com",
     val api: String = "https://api.instagram.com",
     val authorize: String = "https://www.instagram.com/oauth/authorize",
+    val facebookGraph: String = "https://graph.facebook.com",
+    val facebookDialog: String = "https://www.facebook.com/dialog/oauth",
 )
 
 /**
- * The HTTP side of the Instagram API with Instagram Login: versioned Graph calls authorized by a
- * Bearer header, and every failure turned into a [PlatformException] (rate limits with the delay Meta
+ * The HTTP side of the Instagram API: versioned Graph calls on [InstagramEndpoints.graph] authorized by
+ * a Bearer header, and every failure turned into a [PlatformException] (rate limits with the delay Meta
  * asks for, expired tokens, temporary errors). No message ever carries a URL, so no token can leak
  * into an error or a log.
  */
@@ -34,7 +39,11 @@ class InstagramGraph(
     val endpoints: InstagramEndpoints = InstagramEndpoints(),
 ) {
 
-    private suspend fun url(path: String): String {
+    /** The same client on graph.facebook.com, where Unified login tokens are used. */
+    fun onFacebook(): InstagramGraph = InstagramGraph(httpClient, runtimeSettings, endpoints.copy(graph = endpoints.facebookGraph))
+
+    /** The versioned URL of [path]. */
+    suspend fun url(path: String): String {
         val version = runtimeSettings.string(Setting.INSTAGRAM_API_VERSION) ?: "v27.0"
         return "${endpoints.graph}/$version/$path"
     }

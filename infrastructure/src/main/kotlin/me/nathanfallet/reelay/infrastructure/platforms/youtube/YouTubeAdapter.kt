@@ -114,7 +114,7 @@ class YouTubeAdapter(
         return AuthorizationRequest(url)
     }
 
-    override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): ConnectedAccount {
+    override suspend fun completeAuthorization(code: String, redirectUri: String, codeVerifier: String?): List<ConnectedAccount> {
         val clientId = runtimeSettings.require(Setting.YOUTUBE_CLIENT_ID)
         val clientSecret = runtimeSettings.require(Setting.YOUTUBE_CLIENT_SECRET)
         val json = api.call {
@@ -144,13 +144,13 @@ class YouTubeAdapter(
             ?: throw PlatformException.Rejected("This Google account has no YouTube channel.")
         val snippet = channel.obj("snippet")
         val handle = snippet?.string("customUrl")?.removePrefix("@")
-        return ConnectedAccount(
+        return listOf(ConnectedAccount(
             remoteId = channel.string("id") ?: throw PlatformException.Rejected("YouTube did not return the channel id."),
             username = handle ?: snippet?.string("title") ?: "channel",
             displayName = snippet?.string("title"),
             profilePictureUrl = snippet?.obj("thumbnails")?.obj("default")?.string("url"),
             tokens = tokens,
-        )
+        ))
     }
 
     override suspend fun refreshTokens(account: Account, tokens: AccountTokens): AccountTokens {

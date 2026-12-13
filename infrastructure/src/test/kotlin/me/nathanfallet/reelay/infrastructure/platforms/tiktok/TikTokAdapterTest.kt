@@ -78,7 +78,7 @@ class TikTokAdapterTest {
             on(HttpMethod.Get, "/v2/user/info/") { json(ok("""{"user":{"open_id":"open-1","display_name":"Creator","username":"creator","avatar_url":"https://tt.example/a.jpg"}}""")) }
         }
 
-        val connected = adapter.completeAuthorization("the-code", "https://reelay.example/cb", null)
+        val connected = adapter.completeAuthorization("the-code", "https://reelay.example/cb", null).single()
 
         assertEquals("open-1", connected.remoteId)
         assertEquals("creator", connected.username)

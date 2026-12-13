@@ -82,7 +82,7 @@ class YouTubeAdapterTest {
             }
         }
 
-        val connected = adapter.completeAuthorization("the-code", "https://reelay.example/cb", null)
+        val connected = adapter.completeAuthorization("the-code", "https://reelay.example/cb", null).single()
 
         assertEquals("UC123", connected.remoteId)
         assertEquals("mychannel", connected.username)

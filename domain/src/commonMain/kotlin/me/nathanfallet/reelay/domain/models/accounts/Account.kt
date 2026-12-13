@@ -41,7 +41,13 @@ enum class AccountStatus {
     DISABLED,
 }
 
-/** The OAuth tokens of an account. Never logged, never returned by any surface. */
+/**
+ * The OAuth tokens of an account. Never logged, never returned by any surface.
+ *
+ * [kind] tells the adapter which login flow issued them, when a platform has several (Instagram:
+ * `unified` for Unified login, null for Instagram login): each account keeps calling the API its
+ * tokens belong to.
+ */
 @Serializable
 data class AccountTokens(
     val accessToken: String,
@@ -49,6 +55,7 @@ data class AccountTokens(
     val accessTokenExpiresAt: Instant? = null,
     val refreshTokenExpiresAt: Instant? = null,
     val scopes: List<String> = emptyList(),
+    val kind: String? = null,
 ) {
     override fun toString(): String = "AccountTokens(•••, expires=$accessTokenExpiresAt, scopes=$scopes)"
 }
