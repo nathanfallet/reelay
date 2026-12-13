@@ -331,6 +331,7 @@ class InstagramAdapterTest {
         assertEquals("code", url.parameters["response_type"])
         assertEquals("https://reelay.example/oauth/instagram/callback", url.parameters["redirect_uri"])
         assertEquals("xyz", url.parameters["state"])
+        assertEquals("login", url.parameters["prompt"], "Instagram login is always offered")
         assertNull(url.parameters["scope"], "the configuration holds the permissions")
     }
 

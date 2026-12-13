@@ -109,6 +109,9 @@ class InstagramAdapter(
                 parameters.append("redirect_uri", redirectUri)
                 parameters.append("response_type", "code")
                 parameters.append("state", state)
+                // Always offer "Log in with Instagram" next to Facebook, even when the browser already
+                // has a Facebook session (which Meta would otherwise continue with silently).
+                parameters.append("prompt", "login")
             }.buildString()
             return AuthorizationRequest(url)
         }

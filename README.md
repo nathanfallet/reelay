@@ -205,8 +205,10 @@ the dashboard is in English, so the labels are too.
 6. Open **App settings** → **Basic** and note the **App ID** and **App secret** (the Meta ones).
 7. In reelay, open **Settings → Instagram** and fill in the **App ID**, **App secret** and **Unified
    login configuration ID**. Keep the Graph API version at its default.
-8. Open **Accounts → Connect an Instagram account**, log in with Instagram or Facebook, and select the
-   Instagram account(s) to share. Each shared account is connected.
+8. Open **Accounts → Connect an Instagram account**. Meta's login page opens on facebook.com, with a
+   **Log in with Instagram** option next to Facebook: either works. Then pick the business portfolio
+   and the Instagram account(s) to share, and accept the permissions. Each shared account is
+   connected. Logging in with Instagram opens in the browser, so you need the account's password.
 
 Older app with **API setup with Instagram login**: leave the configuration ID empty and use the
 **Instagram app ID** and **Instagram app secret** shown on that page instead (not the Meta ones), with
