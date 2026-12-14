@@ -52,6 +52,8 @@ class InstagramAdapter(
     private val clock: Clock = Clock.System,
 ) : PlatformAdapter {
 
+    private val logger = org.slf4j.LoggerFactory.getLogger(InstagramAdapter::class.java)
+
     private val facebookGraph = graph.onFacebook()
 
     override val platform = Platform.INSTAGRAM
@@ -440,7 +442,9 @@ class InstagramAdapter(
         val media = s.get(id, mapOf("fields" to "media_type,like_count,comments_count"))
         // Reels (VIDEO) have the watch-time metrics; photos and carousels the feed ones.
         val names = if (media.string("media_type") == "VIDEO") REEL_METRICS else CAROUSEL_METRICS
-        val values = insights(s, id, names)
+        val (values, refusal) = insights(s, id, names)
+        // Every insight refused is a permission problem (instagram_manage_insights), not "no data": say it.
+        if (refusal != null) logger.warn("[instagram] insights refused for @{} media {}: {}", account.username, id, refusal)
         fun count(name: String) = values[name]?.toLong()
         return MetricValues(
             views = count("views"),
@@ -456,7 +460,9 @@ class InstagramAdapter(
             totalWatchTimeSeconds = values["ig_reels_video_view_total_time"]?.let { it / 1000 },
             averageWatchTimeSeconds = values["ig_reels_avg_watch_time"]?.let { it / 1000 },
             skipRate = values["reels_skip_rate"]?.let { it / 100 },
-            raw = JsonObject(values.mapValues { JsonPrimitive(it.value) }).toString(),
+            raw = JsonObject(
+                values.mapValues { JsonPrimitive(it.value) } + listOfNotNull(refusal?.let { "insightsRefused" to JsonPrimitive(it) })
+            ).toString(),
         )
     }
 
@@ -465,16 +471,20 @@ class InstagramAdapter(
      * (never 0). When the batch is refused (a metric not available for this media), each metric is
      * asked alone and the refused ones are skipped.
      */
-    private suspend fun insights(s: Session, id: String, names: List<String>): Map<String, Double> = try {
-        parseInsights(s.get("$id/insights", mapOf("metric" to names.joinToString(","))))
+    private suspend fun insights(s: Session, id: String, names: List<String>): Pair<Map<String, Double>, String?> = try {
+        parseInsights(s.get("$id/insights", mapOf("metric" to names.joinToString(",")))) to null
     } catch (e: PlatformException.Rejected) {
-        names.mapNotNull { name ->
+        val refusals = mutableListOf<String>()
+        val values = names.mapNotNull { name ->
             try {
                 parseInsights(s.get("$id/insights", mapOf("metric" to name)))[name]?.let { name to it }
             } catch (e: PlatformException.Rejected) {
+                refusals += e.message.orEmpty()
                 null
             }
         }.toMap()
+        // The reason only matters when nothing at all came back.
+        values to refusals.takeIf { it.size == names.size }?.firstOrNull()
     }
 
     private fun parseInsights(json: JsonObject): Map<String, Double> =

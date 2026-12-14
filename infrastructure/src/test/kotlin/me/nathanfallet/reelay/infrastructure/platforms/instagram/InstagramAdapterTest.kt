@@ -272,6 +272,22 @@ class InstagramAdapterTest {
 
         assertEquals(42, metrics.views)
         assertNull(metrics.reach)
+        assertFalse(metrics.raw!!.contains("insightsRefused"), "some insights came back: no refusal to report")
+    }
+
+    @Test
+    fun `insights refused altogether keep Meta's reason with the reading`() = runTest {
+        on(HttpMethod.Get, "/v27.0/media-1") { json("""{"media_type":"VIDEO","like_count":5,"comments_count":1}""") }
+        val refused = """{"error":{"message":"(#10) Application does not have permission for this action","code":10}}"""
+        repeat(InstagramAdapter.REEL_METRICS.size + 1) {
+            on(HttpMethod.Get, "/v27.0/media-1/insights") { json(refused, HttpStatusCode.Forbidden) }
+        }
+
+        val metrics = adapter.fetchMetrics(account, tokens, request(listOf(asset(1))).publication.copy(remoteId = "media-1"))
+
+        assertEquals(5, metrics.likes)
+        assertNull(metrics.views)
+        assertTrue(metrics.raw!!.contains("Application does not have permission"), metrics.raw)
     }
 
     @Test
