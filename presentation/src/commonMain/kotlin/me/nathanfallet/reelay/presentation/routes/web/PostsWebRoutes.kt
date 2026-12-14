@@ -13,6 +13,7 @@ import me.nathanfallet.reelay.domain.models.platforms.Capability
 import me.nathanfallet.reelay.domain.models.platforms.PlatformException
 import me.nathanfallet.reelay.domain.models.posts.PostOptions
 import me.nathanfallet.reelay.domain.models.posts.PostPayload
+import me.nathanfallet.reelay.domain.models.publications.PublicationMethod
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
 import me.nathanfallet.reelay.domain.services.ImportedMedia
 import me.nathanfallet.reelay.presentation.extensions.parseTrialReel
@@ -38,7 +39,10 @@ fun Route.postsWebRoutes(dependencies: DashboardWebRoutesDependencies) = with(de
                             PostRowView(
                                 id = post.id,
                                 label = excerpt(post.title ?: post.caption),
-                                status = words(detail.status.name),
+                                // A post found on the account by the import, not published through reelay.
+                                status = if (detail.publications.isNotEmpty() && detail.publications.all { it.method == PublicationMethod.IMPORTED }) {
+                                    "Imported"
+                                } else words(detail.status.name),
                                 statusClass = stateClass(detail.status.name),
                                 platforms = detail.publications.map { it.platform.label }.distinct().joinToString(", ").ifEmpty { "—" },
                                 time = format.time(time),

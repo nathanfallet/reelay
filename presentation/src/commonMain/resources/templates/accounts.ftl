@@ -52,6 +52,10 @@
                             </td>
                             <td class="col-when muted">${a.connected}</td>
                             <td class="row-actions">
+                                <form class="inline-form" method="post" action="/accounts/${a.id}/import"
+                                      title="Bring in the posts already on the account (also done on its own every 6 hours)">
+                                    <button class="btn btn-sm btn-ghost" type="submit">Import posts</button>
+                                </form>
                                 <a class="btn btn-sm btn-ghost" href="/accounts/connect/${a.platform?lower_case}">Reconnect</a>
                                 <form class="inline-form" method="post" action="/accounts/${a.id}/delete"
                                       onsubmit="return confirm('Remove @${a.username} from reelay? Its posts stay on the platform.')">

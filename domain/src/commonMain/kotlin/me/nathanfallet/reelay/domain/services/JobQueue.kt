@@ -14,4 +14,6 @@ interface JobQueue {
 
     suspend fun enqueueTokenRefresh(accountId: Long)
 
+    suspend fun enqueueImport(accountId: Long)
+
 }

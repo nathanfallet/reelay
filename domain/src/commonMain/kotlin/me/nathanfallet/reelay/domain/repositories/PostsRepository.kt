@@ -2,6 +2,7 @@ package me.nathanfallet.reelay.domain.repositories
 
 import me.nathanfallet.reelay.domain.models.posts.Post
 import me.nathanfallet.reelay.domain.models.posts.PostPayload
+import kotlin.time.Instant
 
 /** Reads and writes the posts. */
 interface PostsRepository {
@@ -13,7 +14,8 @@ interface PostsRepository {
 
     suspend fun getAll(ids: Collection<Long>): List<Post>
 
-    suspend fun create(payload: PostPayload): Post
+    /** Creates a post; [createdAt] (default: now) dates an imported post at its publication. */
+    suspend fun create(payload: PostPayload, createdAt: Instant? = null): Post
 
     suspend fun update(id: Long, payload: PostPayload): Post?
 

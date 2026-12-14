@@ -19,6 +19,7 @@ import me.nathanfallet.reelay.domain.repositories.*
 import me.nathanfallet.reelay.domain.services.JobQueue
 import me.nathanfallet.reelay.domain.services.MediaLinks
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter
+import me.nathanfallet.reelay.domain.services.platforms.RemotePublication
 import me.nathanfallet.reelay.domain.services.platforms.ResolvedPublication
 import me.nathanfallet.reelay.domain.models.comments.*
 import me.nathanfallet.reelay.domain.models.metrics.MetricSnapshot
@@ -106,6 +107,20 @@ class FakeAccountsRepository(private val clock: Clock) : AccountsRepository {
         accounts[id] = accounts.getValue(id).copy(nextTokenRefreshAt = at)
     }
 
+    val lastImports = mutableMapOf<Long, Instant>()
+    val nextImports = mutableMapOf<Long, Instant>()
+    override suspend fun listDueForImport(now: Instant) = accounts.values.filter {
+        it.status == AccountStatus.CONNECTED && (nextImports[it.id]?.let { next -> next <= now } ?: true)
+    }
+    override suspend fun lastImportAt(id: Long) = lastImports[id]
+    override suspend fun setNextImport(id: Long, at: Instant) {
+        nextImports[id] = at
+    }
+    override suspend fun markImported(id: Long, at: Instant, next: Instant) {
+        lastImports[id] = at
+        nextImports[id] = next
+    }
+
     override suspend fun delete(id: Long) = accounts.remove(id) != null
 }
 
@@ -159,9 +174,9 @@ class FakePostsRepository(private val clock: Clock) : PostsRepository {
 
     override suspend fun get(id: Long) = posts[id]
     override suspend fun getAll(ids: Collection<Long>) = ids.mapNotNull { posts[it] }
-    override suspend fun create(payload: PostPayload): Post {
+    override suspend fun create(payload: PostPayload, createdAt: Instant?): Post {
         val now = clock.now()
-        val post = Post(nextId++, null, "", emptyList(), emptyList(), null, null, payload.options, null, now, now).with(payload)
+        val post = Post(nextId++, null, "", emptyList(), emptyList(), null, null, payload.options, null, createdAt ?: now, now).with(payload)
         posts[post.id] = post
         return post
     }
@@ -185,6 +200,9 @@ class FakePublicationsRepository(private val clock: Clock) : PublicationsReposit
     override suspend fun listByPosts(postIds: Collection<Long>) = publications.values.filter { it.postId in postIds }
     override suspend fun listForAccountBetween(accountId: Long, from: Instant, to: Instant, states: Set<PublicationState>) =
         publications.values.filter { it.accountId == accountId && it.state in states && it.effectiveAt in from..to }
+
+    override suspend fun remoteIds(accountId: Long) =
+        publications.values.filter { it.accountId == accountId }.mapNotNull { it.remoteId }.toSet()
 
     override suspend fun listPublishedByAccount(accountId: Long, limit: Int) =
         publications.values.filter { it.accountId == accountId && it.state == PublicationState.PUBLISHED }
@@ -291,6 +309,11 @@ class FakeJobQueue : JobQueue {
     override suspend fun enqueueTokenRefresh(accountId: Long) {
         tokenRefreshes += accountId
     }
+
+    val imports = mutableListOf<Long>()
+    override suspend fun enqueueImport(accountId: Long) {
+        imports += accountId
+    }
 }
 
 class FakeMediaLinks : MediaLinks {
@@ -307,6 +330,7 @@ class FakePlatformAdapter(
     override val capabilities: Set<Capability> = setOf(
         Capability.PUBLISH_VIDEO, Capability.PUBLISH_CAROUSEL, Capability.TRIAL_REEL, Capability.AI_LABEL,
         Capability.METRICS, Capability.READ_COMMENTS, Capability.REPLY_TO_COMMENT, Capability.PRIVATE_REPLY,
+        Capability.IMPORT,
     ),
     override val publicationMethod: PublicationMethod = PublicationMethod.API_DIRECT,
     override val needsPublicMediaUrls: Boolean = true,
@@ -323,6 +347,13 @@ class FakePlatformAdapter(
     val publicReplies = mutableListOf<Pair<String, String>>()
     var resolved: (String) -> ResolvedPublication = { ResolvedPublication("remote-$it", "https://example.com/$it", null) }
     var retention: (Publication, Double) -> List<RetentionPoint>? = { _, _ -> null }
+    var published: (Instant?) -> List<RemotePublication> = { emptyList() }
+    val listedAfter = mutableListOf<Instant?>()
+
+    override suspend fun listPublished(account: Account, tokens: AccountTokens, after: Instant?): List<RemotePublication> {
+        listedAfter += after
+        return published(after)
+    }
 
     override suspend fun fetchRetention(account: Account, tokens: AccountTokens, publication: Publication, durationSeconds: Double) =
         retention(publication, durationSeconds)

@@ -80,9 +80,16 @@ enum class Setting(
     ),
 
     METRICS_MAX_AGE_DAYS(
-        "monitoring.metricsMaxAgeDays", SettingGroup.MONITORING, "Track metrics for (days)",
-        "Snapshots are taken at H+1, H+2, H+6, H+24, D+3, D+7, then weekly until this age.",
+        "monitoring.metricsMaxAgeDays", SettingGroup.MONITORING, "Age checkpoints until (days)",
+        "Checkpoint snapshots, used to compare posts at the same age, are taken at H+1, H+2, H+6, H+24, " +
+                "D+3, D+7, then weekly until this age. Every post is also refreshed regularly, whatever its age.",
         SettingType.INTEGER, defaultValue = "90",
+    ),
+    METRICS_REFRESH_HOURS(
+        "monitoring.metricsRefreshHours", SettingGroup.MONITORING, "Refresh metrics every (hours)",
+        "Besides the checkpoints, the metrics of every live post (old and imported ones included) are read " +
+                "again this often, so the totals stay current.",
+        SettingType.INTEGER, defaultValue = "24",
     ),
     COMMENTS_POLL_MINUTES(
         "monitoring.commentsPollMinutes", SettingGroup.MONITORING, "Comment polling interval (minutes)",

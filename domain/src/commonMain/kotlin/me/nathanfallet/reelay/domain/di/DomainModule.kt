@@ -59,6 +59,9 @@ val domainModule: Module = module {
     single<RetryPublicationUseCase> { RetryPublicationUseCaseImpl(get(), get(), get()) }
     single<DispatchDuePublicationsUseCase> { DispatchDuePublicationsUseCaseImpl(get()) }
     single<RegisterManualPublicationUseCase> { RegisterManualPublicationUseCaseImpl(get(), get(), get(), get()) }
+    single<ImportPublishedUseCase> { ImportPublishedUseCaseImpl(get(), get(), get(), get(), get()) }
+    single<DispatchDueImportsUseCase> { DispatchDueImportsUseCaseImpl(get(), get(), get()) }
+    single<QueueImportUseCase> { QueueImportUseCaseImpl(get(), get()) }
 
     // Metrics and alerts
     single { PlatformSessions(get(), get()) }

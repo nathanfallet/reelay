@@ -61,6 +61,12 @@ fun Route.accountsWebRoutes(dependencies: DashboardWebRoutesDependencies) = with
             "Cadence saved."
         }
     }
+    post("/accounts/{id}/import") {
+        webAction("/accounts") {
+            if (!accounts.queueImportUseCase(call.longParameter("id"))) throw IllegalArgumentException("Account not found.")
+            "Import started: the posts already on the account appear under Posts in a moment, then get measured."
+        }
+    }
     post("/accounts/{id}/delete") {
         webAction("/accounts") {
             if (!accounts.deleteAccountUseCase(call.longParameter("id"))) throw IllegalArgumentException("Account not found.")

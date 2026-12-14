@@ -39,7 +39,10 @@ class CaptureSnapshotUseCaseImpl(
         if (!scheduled) return capture(publication, checkpoint = null)
         return try {
             val publishedAt = publication.publishedAt ?: clock.now()
-            val checkpoint = SnapshotSchedule.labelFor(clock.now() - publishedAt)
+            // A reading due to a checkpoint is labelled with it; a regular refresh in between is not.
+            val maxAge = runtimeSettings.int(Setting.METRICS_MAX_AGE_DAYS)
+            val atCheckpoint = SnapshotSchedule.dueAt(publishedAt, publication.snapshotCount, maxAge)?.let { it <= clock.now() } == true
+            val checkpoint = if (atCheckpoint) SnapshotSchedule.labelFor(clock.now() - publishedAt) else null
             val snapshot = capture(publication, checkpoint)
             scheduleNext(publication)
             detectThrottlingUseCase(publication.id)
@@ -92,18 +95,23 @@ class CaptureSnapshotUseCaseImpl(
         )
     }
 
-    /** The next checkpoint still ahead (none once past the configured maximum age). */
+    /**
+     * The next reading: the next checkpoint still ahead, or the regular refresh when it comes first
+     * (always, once past the checkpoints). [Publication.snapshotCount] keeps the index of the next
+     * checkpoint, so a refresh never skips one.
+     */
     private suspend fun scheduleNext(publication: Publication) {
         val publishedAt = publication.publishedAt ?: return publicationsRepository.setNextSnapshot(publication.id, null)
         val maxAge = runtimeSettings.int(Setting.METRICS_MAX_AGE_DAYS)
         val now = clock.now()
-        var index = publication.snapshotCount + 1
+        var index = publication.snapshotCount
         var next = SnapshotSchedule.dueAt(publishedAt, index, maxAge)
         while (next != null && next <= now) {
             index++
             next = SnapshotSchedule.dueAt(publishedAt, index, maxAge)
         }
-        publicationsRepository.setNextSnapshot(publication.id, next, snapshotCount = index)
+        val refresh = now + runtimeSettings.int(Setting.METRICS_REFRESH_HOURS).coerceAtLeast(1).hours
+        publicationsRepository.setNextSnapshot(publication.id, if (next == null || refresh < next) refresh else next, snapshotCount = index)
     }
 
     private suspend fun retryAt(publication: Publication, at: kotlin.time.Instant): MetricSnapshot? {

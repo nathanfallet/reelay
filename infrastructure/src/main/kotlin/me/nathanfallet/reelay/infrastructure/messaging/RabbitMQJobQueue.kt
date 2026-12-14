@@ -19,4 +19,7 @@ class RabbitMQJobQueue(
     override suspend fun enqueueTokenRefresh(accountId: Long) =
         messageBroker.publish(Messaging.EXCHANGE, Messaging.ROUTING_REFRESH_TOKENS, accountId.toString())
 
+    override suspend fun enqueueImport(accountId: Long) =
+        messageBroker.publish(Messaging.EXCHANGE, Messaging.ROUTING_IMPORT, accountId.toString())
+
 }

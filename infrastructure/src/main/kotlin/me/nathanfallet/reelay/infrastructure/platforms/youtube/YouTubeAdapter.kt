@@ -28,9 +28,11 @@ import me.nathanfallet.reelay.domain.models.settings.Setting
 import me.nathanfallet.reelay.domain.services.MediaStorage
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter
+import me.nathanfallet.reelay.domain.services.platforms.RemotePublication
 import me.nathanfallet.reelay.domain.services.platforms.ResolvedPublication
 import me.nathanfallet.reelay.infrastructure.platforms.*
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -64,6 +66,7 @@ class YouTubeAdapter(
         Capability.READ_COMMENTS,
         Capability.REPLY_TO_COMMENT,
         Capability.DELETE_POST,
+        Capability.IMPORT,
     )
 
     override val publicationMethod = PublicationMethod.API_DIRECT
@@ -300,6 +303,68 @@ class YouTubeAdapter(
         return ResolvedPublication(id, shortUrl(id), parseTimestamp(snippet.string("publishedAt")))
     }
 
+    /**
+     * The channel's public Shorts, newest first: its uploads playlist (50 per page), with the durations
+     * from videos.list. The Data API has no "is a Short" field, so a public video of 3 minutes or less
+     * counts as one.
+     */
+    override suspend fun listPublished(account: Account, tokens: AccountTokens, after: Instant?): List<RemotePublication> {
+        val channel = api.call {
+            httpClient.get("${endpoints.youtube}/channels") {
+                bearerAuth(tokens.accessToken)
+                parameter("part", "contentDetails")
+                parameter("id", account.remoteId)
+            }
+        }.array("items")?.firstOrNull() as? JsonObject
+        val uploads = channel?.obj("contentDetails")?.obj("relatedPlaylists")?.string("uploads")
+            ?: throw PlatformException.Rejected("YouTube did not return the uploads of @${account.username}.")
+        val found = mutableListOf<RemotePublication>()
+        var pageToken: String? = null
+        repeat(MAX_IMPORT_PAGES) {
+            val page = api.call {
+                httpClient.get("${endpoints.youtube}/playlistItems") {
+                    bearerAuth(tokens.accessToken)
+                    parameter("part", "snippet,contentDetails,status")
+                    parameter("playlistId", uploads)
+                    parameter("maxResults", "50")
+                    pageToken?.let { parameter("pageToken", it) }
+                }
+            }
+            val items = page.array("items").orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { item ->
+                if (item.obj("status")?.string("privacyStatus") != "public") return@mapNotNull null
+                val id = item.obj("contentDetails")?.string("videoId") ?: return@mapNotNull null
+                val snippet = item.obj("snippet")
+                val publishedAt = parseTimestamp(item.obj("contentDetails")?.string("videoPublishedAt"))
+                    ?: parseTimestamp(snippet?.string("publishedAt")) ?: return@mapNotNull null
+                RemotePublication(id, shortUrl(id), publishedAt, snippet?.string("description").orEmpty(), snippet?.string("title"))
+            }
+            val recent = items.filter { after == null || it.publishedAt > after }
+            if (recent.isNotEmpty()) {
+                val durations = durations(tokens, recent.map { it.remoteId })
+                found += recent.filter { video -> durations[video.remoteId]?.let { it <= MAX_SHORT_SECONDS } == true }
+            }
+            // The playlist runs newest first: a page with nothing new means the rest is known.
+            if (after != null && recent.size < items.size) return found
+            pageToken = page.string("nextPageToken") ?: return found
+        }
+        return found
+    }
+
+    /** The durations in seconds of up to 50 videos. */
+    private suspend fun durations(tokens: AccountTokens, ids: List<String>): Map<String, Double> =
+        api.call {
+            httpClient.get("${endpoints.youtube}/videos") {
+                bearerAuth(tokens.accessToken)
+                parameter("part", "contentDetails")
+                parameter("id", ids.joinToString(","))
+            }
+        }.array("items").orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { video ->
+            val id = video.string("id") ?: return@mapNotNull null
+            val duration = video.obj("contentDetails")?.string("duration")?.let { Duration.parseIsoStringOrNull(it) }
+                ?: return@mapNotNull null
+            id to duration.inWholeMilliseconds / 1000.0
+        }.toMap()
+
     override suspend fun deletePost(account: Account, tokens: AccountTokens, publication: Publication) {
         val id = publication.remoteId ?: return
         api.call {
@@ -533,6 +598,9 @@ class YouTubeAdapter(
         const val CHUNK_BYTES = 32 * 256 * 1024
         private const val RESUME_INCOMPLETE = 308
         private const val MAX_SHORT_SECONDS = 180.0
+
+        /** A safety stop: 200 pages of 50, the last 10,000 uploads. */
+        private const val MAX_IMPORT_PAGES = 200
         private const val MAX_TITLE = 100
         private const val MAX_DESCRIPTION_BYTES = 5000
         private const val MAX_TAGS_LENGTH = 500

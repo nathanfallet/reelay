@@ -46,6 +46,9 @@ enum class PublicationMethod {
 
     /** Posted by hand from the app, then registered in reelay to be measured. */
     MANUAL,
+
+    /** Found live on the account by the import (posted before reelay, by hand, or with another tool). */
+    IMPORTED,
 }
 
 /** Where a publication stands. */

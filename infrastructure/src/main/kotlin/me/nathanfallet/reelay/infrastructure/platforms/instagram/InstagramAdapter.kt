@@ -23,6 +23,7 @@ import me.nathanfallet.reelay.domain.models.publications.*
 import me.nathanfallet.reelay.domain.models.settings.Setting
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter
+import me.nathanfallet.reelay.domain.services.platforms.RemotePublication
 import me.nathanfallet.reelay.domain.services.platforms.ResolvedPublication
 import me.nathanfallet.reelay.infrastructure.platforms.*
 import kotlin.time.Clock
@@ -64,6 +65,7 @@ class InstagramAdapter(
         Capability.READ_COMMENTS,
         Capability.REPLY_TO_COMMENT,
         Capability.PRIVATE_REPLY,
+        Capability.IMPORT,
     )
 
     override val publicationMethod = PublicationMethod.API_DIRECT
@@ -412,13 +414,32 @@ class InstagramAdapter(
         return null
     }
 
+    /** Every media of the account (reels, videos, photos, carousels), newest first, 50 per page. */
+    override suspend fun listPublished(account: Account, tokens: AccountTokens, after: Instant?): List<RemotePublication> {
+        val s = session(account, tokens)
+        val found = mutableListOf<RemotePublication>()
+        var page = s.get("${s.owner}/media", mapOf("fields" to "id,caption,media_type,permalink,timestamp", "limit" to "50"))
+        repeat(MAX_IMPORT_PAGES) {
+            for (media in page.array("data").orEmpty().mapNotNull { it as? JsonObject }) {
+                val id = media.string("id") ?: continue
+                val publishedAt = parseTimestamp(media.string("timestamp")) ?: continue
+                if (after != null && publishedAt <= after) return found
+                found += RemotePublication(id, media.string("permalink"), publishedAt, media.string("caption").orEmpty())
+            }
+            val next = page.obj("paging")?.string("next") ?: return found
+            page = s.getUrl(next)
+        }
+        return found
+    }
+
     // ---- Measuring ----
 
     override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication): MetricValues {
         val s = session(account, tokens)
         val id = publication.remoteId ?: throw PlatformException.Rejected("This publication has no Instagram id yet.")
         val media = s.get(id, mapOf("fields" to "media_type,like_count,comments_count"))
-        val names = if (media.string("media_type") == "CAROUSEL_ALBUM") CAROUSEL_METRICS else REEL_METRICS
+        // Reels (VIDEO) have the watch-time metrics; photos and carousels the feed ones.
+        val names = if (media.string("media_type") == "VIDEO") REEL_METRICS else CAROUSEL_METRICS
         val values = insights(s, id, names)
         fun count(name: String) = values[name]?.toLong()
         return MetricValues(
@@ -559,6 +580,9 @@ class InstagramAdapter(
 
         private const val MAX_COMMENT_PAGES = 20
         private const val MAX_MEDIA_PAGES = 4
+
+        /** A safety stop: 200 pages of 50, the last 10,000 media. */
+        private const val MAX_IMPORT_PAGES = 200
 
         private val HASHTAG = Regex("#[\\p{L}\\p{N}_]+")
         private val MENTION = Regex("(?<![\\w.])@[A-Za-z0-9._]+")

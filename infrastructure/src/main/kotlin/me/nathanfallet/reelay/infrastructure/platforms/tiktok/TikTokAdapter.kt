@@ -23,6 +23,7 @@ import me.nathanfallet.reelay.domain.models.settings.Setting
 import me.nathanfallet.reelay.domain.services.MediaStorage
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter
+import me.nathanfallet.reelay.domain.services.platforms.RemotePublication
 import me.nathanfallet.reelay.domain.services.platforms.ResolvedPublication
 import me.nathanfallet.reelay.infrastructure.platforms.*
 import kotlin.time.Clock
@@ -58,7 +59,7 @@ class TikTokAdapter(
 
     override val platform = Platform.TIKTOK
 
-    override val capabilities = setOf(Capability.INBOX_DRAFT, Capability.METRICS)
+    override val capabilities = setOf(Capability.INBOX_DRAFT, Capability.METRICS, Capability.IMPORT)
 
     override val publicationMethod = PublicationMethod.INBOX_DRAFT
 
@@ -282,6 +283,43 @@ class TikTokAdapter(
         )
     }
 
+    /**
+     * The account's public videos, newest first, from the Display API's video list (20 per page, paged
+     * by a `create_time` cursor). TikTok only lists public videos: private ones can't be imported.
+     */
+    override suspend fun listPublished(account: Account, tokens: AccountTokens, after: Instant?): List<RemotePublication> {
+        val found = mutableListOf<RemotePublication>()
+        var cursor: Long? = null
+        repeat(MAX_LIST_PAGES) {
+            val page = data {
+                httpClient.post("${endpoints.api}/v2/video/list/") {
+                    bearerAuth(tokens.accessToken)
+                    parameter("fields", LIST_FIELDS)
+                    contentType(ContentType.Application.Json.withCharset(Charsets.UTF_8))
+                    setBody(buildJsonObject {
+                        put("max_count", 20)
+                        cursor?.let { put("cursor", it) }
+                    }.toString())
+                }
+            }
+            for (video in page.array("videos").orEmpty().mapNotNull { it as? JsonObject }) {
+                val id = video.string("id") ?: continue
+                val publishedAt = video.long("create_time")?.let { Instant.fromEpochSeconds(it) } ?: continue
+                if (after != null && publishedAt <= after) return found
+                found += RemotePublication(
+                    remoteId = id,
+                    remoteUrl = video.string("share_url") ?: videoUrl(account, id),
+                    publishedAt = publishedAt,
+                    caption = video.string("video_description") ?: video.string("title").orEmpty(),
+                    title = video.string("title")?.takeIf { it.isNotBlank() },
+                )
+            }
+            if (page.bool("has_more") != true) return found
+            cursor = page.long("cursor") ?: return found
+        }
+        return found
+    }
+
     // ---- Measuring ----
 
     override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication): MetricValues {
@@ -346,6 +384,10 @@ class TikTokAdapter(
     companion object {
 
         val SCOPES = listOf("user.info.basic", "user.info.profile", "video.upload", "video.list")
+        private const val LIST_FIELDS = "id,title,video_description,create_time,share_url"
+
+        /** A safety stop: 250 pages of 20, the last 5,000 videos. */
+        private const val MAX_LIST_PAGES = 250
         private val REQUIRED_SCOPES = setOf("user.info.basic", "video.upload", "video.list")
         private const val VIDEO_FIELDS = "id,create_time,share_url,duration,view_count,like_count,comment_count,share_count"
 

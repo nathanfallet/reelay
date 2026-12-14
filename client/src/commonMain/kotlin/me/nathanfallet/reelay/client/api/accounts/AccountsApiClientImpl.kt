@@ -37,6 +37,10 @@ class AccountsApiClientImpl(
         client.delete(AccountsApi.Id(id = id))
     }
 
+    override suspend fun importPublished(id: Long) {
+        client.post(AccountsApi.Id.Import(AccountsApi.Id(id = id)))
+    }
+
     override suspend fun checkCadence(accountId: Long, at: Instant?): CadenceVerdictResponse =
         client.get(CadenceApi(accountId, at?.toString())).body()
 

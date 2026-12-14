@@ -10,6 +10,7 @@ import me.nathanfallet.reelay.infrastructure.database.tables.Posts
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 class PostsDatabaseRepository(
     private val transactionManager: TransactionManager,
@@ -36,12 +37,12 @@ class PostsDatabaseRepository(
         }
     }
 
-    override suspend fun create(payload: PostPayload): Post =
+    override suspend fun create(payload: PostPayload, createdAt: Instant?): Post =
         transactionManager.suspendTransaction {
             val now = Clock.System.now()
             val id = Posts.insertAndGetId {
                 write(it, payload)
-                it[createdAt] = now
+                it[Posts.createdAt] = createdAt ?: now
                 it[updatedAt] = now
             }.value
             writeMedia(id, payload.mediaIds)

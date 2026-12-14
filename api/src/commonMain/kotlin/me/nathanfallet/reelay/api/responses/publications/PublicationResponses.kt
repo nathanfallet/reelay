@@ -5,7 +5,7 @@ import me.nathanfallet.reelay.api.responses.metrics.SnapshotResponse
 import kotlin.time.Instant
 
 /**
- * A post on one account. [method] is API_DIRECT, INBOX_DRAFT or MANUAL; [state] SCHEDULED, QUEUED,
+ * A post on one account. [method] is API_DIRECT, INBOX_DRAFT, MANUAL or IMPORTED; [state] SCHEDULED, QUEUED,
  * PUBLISHING, AWAITING_CREATOR, PUBLISHED, FAILED or CANCELLED ([error] says why it failed).
  */
 @Serializable

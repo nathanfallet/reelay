@@ -227,4 +227,28 @@ class TikTokAdapterTest {
         assertNull(TikTokAdapter.videoId("https://example.com/hello"))
     }
 
+
+    @Test
+    fun `listPublished pages through the public videos and stops at the last import`() = runTest {
+        with(http) {
+            on(HttpMethod.Post, "/v2/video/list/") {
+                json(ok("""{"videos":[{"id":"v3","title":"","video_description":"Newest #fyp","create_time":1764500000,"share_url":"https://www.tiktok.com/@creator/video/v3"}],"cursor":1764500000000,"has_more":true}"""))
+            }
+            on(HttpMethod.Post, "/v2/video/list/") {
+                json(ok("""{"videos":[{"id":"v2","video_description":"Middle","create_time":1764400000},{"id":"v1","video_description":"Old","create_time":1700000000}],"cursor":1700000000000,"has_more":true}"""))
+            }
+        }
+
+        val listed = adapter.listPublished(account, tokens, after = Instant.fromEpochSeconds(1764000000))
+
+        assertEquals(listOf("v3", "v2"), listed.map { it.remoteId }, "stops at the first video already imported")
+        assertEquals("Newest #fyp", listed[0].caption)
+        assertEquals("https://www.tiktok.com/@creator/video/v3", listed[0].remoteUrl)
+        assertEquals(Instant.fromEpochSeconds(1764400000), listed[1].publishedAt)
+        assertEquals("""{"max_count":20}""", http.calls[0].body)
+        assertEquals("""{"max_count":20,"cursor":1764500000000}""", http.calls[1].body)
+        assertTrue(http.calls[0].query["fields"]!!.contains("video_description"))
+        assertEquals(2, http.calls.size)
+    }
+
 }

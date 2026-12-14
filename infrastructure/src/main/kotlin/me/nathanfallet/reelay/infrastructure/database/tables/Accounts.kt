@@ -23,6 +23,8 @@ object Accounts : LongIdTable() {
     val tokens = text("tokens").nullable()
     val tokenExpiresAt = timestamp("token_expires_at").nullable()
     val nextTokenRefreshAt = timestamp("next_token_refresh_at").nullable()
+    val lastImportAt = timestamp("last_import_at").nullable()
+    val nextImportAt = timestamp("next_import_at").nullable()
     val createdAt = timestamp("created_at")
     val updatedAt = timestamp("updated_at")
 

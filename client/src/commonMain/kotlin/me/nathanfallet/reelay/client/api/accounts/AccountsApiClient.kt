@@ -14,5 +14,8 @@ interface AccountsApiClient {
     suspend fun get(id: Long): AccountResponse
     suspend fun updateCadence(id: Long, request: UpdateCadenceRequest): AccountResponse
     suspend fun delete(id: Long)
+
+    /** Queues the import of the posts already live on the account. */
+    suspend fun importPublished(id: Long)
     suspend fun checkCadence(accountId: Long, at: Instant? = null): CadenceVerdictResponse
 }

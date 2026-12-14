@@ -9,6 +9,7 @@ import me.nathanfallet.reelay.infrastructure.database.TransactionManager
 import me.nathanfallet.reelay.infrastructure.database.tables.Publications
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.time.Instant
@@ -55,6 +56,14 @@ class PublicationsDatabaseRepository(
             Publications.selectAll()
                 .where { (Publications.accountId eq accountId) and (Publications.state inList states) and (live or planned) }
                 .map { Publications.toPublication(it) }
+        }
+
+    override suspend fun remoteIds(accountId: Long): Set<String> =
+        transactionManager.suspendTransaction {
+            Publications.select(Publications.remoteId)
+                .where { (Publications.accountId eq accountId) and Publications.remoteId.isNotNull() }
+                .mapNotNull { it[Publications.remoteId] }
+                .toSet()
         }
 
     override suspend fun listPublishedByAccount(accountId: Long, limit: Int): List<Publication> =

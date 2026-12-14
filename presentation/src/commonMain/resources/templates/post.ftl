@@ -94,6 +94,7 @@
                 <div class="card-body">
                     <p class="caption">${view.caption}</p>
                     <#if view.hashtags?has_content><p class="muted">${view.hashtags}</p></#if>
+                    <#if !view.media?has_content><p class="muted section-gap">No file in reelay: this post was imported from the platform.</p></#if>
                     <dl class="kv section-gap">
                         <#list view.media as md>
                             <dt>${md.kind}</dt><dd>${md.fileName} <span class="muted">${md.details}</span></dd>

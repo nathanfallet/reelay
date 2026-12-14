@@ -1,6 +1,8 @@
 package me.nathanfallet.reelay.presentation.tools.accounts
 
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import me.nathanfallet.reelay.api.responses.accounts.AccountsResponse
 import me.nathanfallet.reelay.api.responses.accounts.PlatformsResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toAccountResponse
@@ -46,6 +48,20 @@ fun Server.accountsTools(dependencies: AccountsRoutesDependencies) = with(depend
         val account = updateAccountCadenceUseCase(accountId, request.int("maxPostsPerDay"), request.int("minGapMinutes"))
             ?: return@tool toolError("Account $accountId not found.")
         toolJson(account.toAccountResponse())
+    }
+    tool(
+        name = "import_published_posts",
+        description = "Queue the import of the posts already live on an account (published before reelay, by hand " +
+                "in the app, or with another tool), so their metrics are tracked too. It runs on its own when an " +
+                "account is connected (the whole history) and every 6 hours (what is new): use this to pick up a " +
+                "post just published by hand. Imported posts appear as IMPORTED publications a few seconds later.",
+        inputSchema = schema(required = listOf("accountId")) {
+            integerProperty("accountId", "The account id (see list_accounts).")
+        },
+    ) { request ->
+        val accountId = request.requireLong("accountId")
+        if (!queueImportUseCase(accountId)) return@tool toolError("Account $accountId not found.")
+        toolJson(buildJsonObject { put("queued", true); put("accountId", accountId) })
     }
     tool(
         name = "check_cadence",

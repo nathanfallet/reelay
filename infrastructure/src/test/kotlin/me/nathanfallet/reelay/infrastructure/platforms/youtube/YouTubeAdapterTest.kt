@@ -301,4 +301,59 @@ class YouTubeAdapterTest {
         assertFailsWith<PlatformException.Rejected> { adapter.resolveManualPublication(account, tokens, "abcdefghijk") }
     }
 
+
+    @Test
+    fun `listPublished keeps the channel's public Shorts`() = runTest {
+        with(http) {
+            on(HttpMethod.Get, "/youtube/v3/channels") {
+                json("""{"items":[{"id":"UC123","contentDetails":{"relatedPlaylists":{"uploads":"UU123"}}}]}""")
+            }
+            on(HttpMethod.Get, "/youtube/v3/playlistItems") {
+                json("""{"nextPageToken":"p2","items":[
+                    {"snippet":{"title":"A short","description":"Desc"},"contentDetails":{"videoId":"s1","videoPublishedAt":"2026-11-30T10:00:00Z"},"status":{"privacyStatus":"public"}},
+                    {"snippet":{"title":"A long one"},"contentDetails":{"videoId":"l1","videoPublishedAt":"2026-11-29T10:00:00Z"},"status":{"privacyStatus":"public"}},
+                    {"snippet":{"title":"Private"},"contentDetails":{"videoId":"p1","videoPublishedAt":"2026-11-28T10:00:00Z"},"status":{"privacyStatus":"private"}}
+                ]}""")
+            }
+            on(HttpMethod.Get, "/youtube/v3/videos") {
+                json("""{"items":[{"id":"s1","contentDetails":{"duration":"PT2M59S"}},{"id":"l1","contentDetails":{"duration":"PT12M"}}]}""")
+            }
+            on(HttpMethod.Get, "/youtube/v3/playlistItems") {
+                json("""{"items":[{"snippet":{"title":"Older short"},"contentDetails":{"videoId":"s0","videoPublishedAt":"2026-01-01T10:00:00Z"},"status":{"privacyStatus":"public"}}]}""")
+            }
+            on(HttpMethod.Get, "/youtube/v3/videos") { json("""{"items":[{"id":"s0","contentDetails":{"duration":"PT45S"}}]}""") }
+        }
+
+        val listed = adapter.listPublished(account, tokens, after = null)
+
+        assertEquals(listOf("s1", "s0"), listed.map { it.remoteId }, "Shorts only (3 min or less), public only")
+        assertEquals("A short", listed[0].title)
+        assertEquals("Desc", listed[0].caption)
+        assertEquals(Instant.parse("2026-11-30T10:00:00Z"), listed[0].publishedAt)
+        assertEquals("UU123", http.calls[1].query["playlistId"])
+        assertEquals("p2", http.calls[3].query["pageToken"])
+        assertEquals("s1,l1", http.calls[2].query["id"])
+    }
+
+    @Test
+    fun `listPublished stops at the page that reaches the last import`() = runTest {
+        with(http) {
+            on(HttpMethod.Get, "/youtube/v3/channels") {
+                json("""{"items":[{"id":"UC123","contentDetails":{"relatedPlaylists":{"uploads":"UU123"}}}]}""")
+            }
+            on(HttpMethod.Get, "/youtube/v3/playlistItems") {
+                json("""{"nextPageToken":"p2","items":[
+                    {"snippet":{"title":"New"},"contentDetails":{"videoId":"n1","videoPublishedAt":"2026-11-30T10:00:00Z"},"status":{"privacyStatus":"public"}},
+                    {"snippet":{"title":"Known"},"contentDetails":{"videoId":"k1","videoPublishedAt":"2026-10-01T10:00:00Z"},"status":{"privacyStatus":"public"}}
+                ]}""")
+            }
+            on(HttpMethod.Get, "/youtube/v3/videos") { json("""{"items":[{"id":"n1","contentDetails":{"duration":"PT30S"}}]}""") }
+        }
+
+        val listed = adapter.listPublished(account, tokens, after = Instant.parse("2026-11-01T00:00:00Z"))
+
+        assertEquals(listOf("n1"), listed.map { it.remoteId })
+        assertEquals(3, http.calls.size, "no second page")
+    }
+
 }

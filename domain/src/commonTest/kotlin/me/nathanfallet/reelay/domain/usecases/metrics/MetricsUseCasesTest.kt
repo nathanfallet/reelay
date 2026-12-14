@@ -36,15 +36,32 @@ class MetricsUseCasesTest {
     }
 
     @Test
-    fun `readings are appended at each checkpoint and labelled`() = runTest {
+    fun `readings are appended at each checkpoint and labelled, with daily refreshes in between`() = runTest {
         val publication = f.livePublication(f.accounts.add())
 
         runUntil(publication, 8.days)
 
         val history = f.snapshots.listByPublication(publication.id)
-        assertEquals(listOf("H1", "H2", "H6", "H24", "D3", "D7"), history.map { it.checkpoint })
-        assertEquals(listOf(60L, 120L, 360L, 1440L, 4320L, 10080L), history.map { it.ageMinutes })
-        assertEquals(publication.publishedAt!! + 14.days, f.publications.publications.getValue(publication.id).nextSnapshotAt)
+        val checkpoints = history.filter { it.checkpoint != null }
+        assertEquals(listOf("H1", "H2", "H6", "H24", "D3", "D7"), checkpoints.map { it.checkpoint })
+        assertEquals(listOf(60L, 120L, 360L, 1440L, 4320L, 10080L), checkpoints.map { it.ageMinutes })
+        val refreshes = history.filter { it.checkpoint == null }
+        assertEquals(listOf(2, 4, 5, 6, 8), refreshes.map { (it.ageMinutes!! / 1440).toInt() }, "every 24 h, between checkpoints")
+        assertEquals(publication.publishedAt!! + 9.days, f.publications.publications.getValue(publication.id).nextSnapshotAt)
+    }
+
+    @Test
+    fun `a post past every checkpoint keeps being refreshed`() = runTest {
+        val publication = f.livePublication(f.accounts.add())
+        f.clock.now = publication.publishedAt!! + 400.days
+
+        f.captureSnapshot(publication.id)
+        f.clock.now = f.publications.publications.getValue(publication.id).nextSnapshotAt!!
+        f.captureSnapshot(publication.id)
+
+        assertEquals(2, f.snapshots.snapshots.size)
+        assertNull(f.snapshots.snapshots.last().checkpoint, "a refresh is not a checkpoint")
+        assertEquals(publication.publishedAt!! + 402.days, f.publications.publications.getValue(publication.id).nextSnapshotAt)
     }
 
     @Test
@@ -55,7 +72,8 @@ class MetricsUseCasesTest {
         f.captureSnapshot(publication.id)
 
         assertEquals("H24", f.snapshots.snapshots.single().checkpoint)
-        assertEquals(publication.publishedAt!! + 3.days, f.publications.publications.getValue(publication.id).nextSnapshotAt)
+        // The daily refresh comes before D3.
+        assertEquals(publication.publishedAt!! + 54.hours, f.publications.publications.getValue(publication.id).nextSnapshotAt)
     }
 
     @Test

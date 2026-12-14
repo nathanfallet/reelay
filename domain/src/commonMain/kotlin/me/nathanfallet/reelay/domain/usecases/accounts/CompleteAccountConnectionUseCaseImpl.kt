@@ -23,7 +23,12 @@ class CompleteAccountConnectionUseCaseImpl(
         }
         val adapter = platformAdapters.get(platform)
         val connected = adapter.completeAuthorization(code, started.redirectUri, started.codeVerifier)
-        return connected.map { accountsRepository.upsertConnected(platform, it, adapter.nextTokenRefresh(it.tokens, now)) }
+        return connected.map {
+            accountsRepository.upsertConnected(platform, it, adapter.nextTokenRefresh(it.tokens, now)).also { account ->
+                // Import the posts already on the account (or published while it was disconnected) right away.
+                accountsRepository.setNextImport(account.id, now)
+            }
+        }
     }
 
 }

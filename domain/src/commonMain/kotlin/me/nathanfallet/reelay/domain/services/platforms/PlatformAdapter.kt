@@ -84,6 +84,13 @@ interface PlatformAdapter {
     suspend fun resolveManualPublication(account: Account, tokens: AccountTokens, reference: String): ResolvedPublication =
         throw PlatformException.Unsupported(platform, Capability.METRICS)
 
+    /**
+     * The posts already live on the account, newest first: every one when [after] is null (the whole
+     * history), else only those published after it. Needs [Capability.IMPORT].
+     */
+    suspend fun listPublished(account: Account, tokens: AccountTokens, after: Instant?): List<RemotePublication> =
+        throw PlatformException.Unsupported(platform, Capability.IMPORT)
+
     suspend fun deletePost(account: Account, tokens: AccountTokens, publication: Publication): Unit =
         throw PlatformException.Unsupported(platform, Capability.DELETE_POST)
 
@@ -121,4 +128,13 @@ data class ResolvedPublication(
     val remoteId: String,
     val remoteUrl: String?,
     val publishedAt: Instant?,
+)
+
+/** A post live on an account, as the platform lists it for the import. */
+data class RemotePublication(
+    val remoteId: String,
+    val remoteUrl: String?,
+    val publishedAt: Instant,
+    val caption: String,
+    val title: String? = null,
 )

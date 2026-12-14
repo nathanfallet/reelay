@@ -21,6 +21,11 @@ class AccountsApi {
         @Serializable
         @Resource("cadence")
         class Cadence(val parent: Id)
+
+        /** Queues the import of the posts already live on the account (POST, answers 202). */
+        @Serializable
+        @Resource("import")
+        class Import(val parent: Id)
     }
 }
 

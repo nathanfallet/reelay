@@ -23,6 +23,9 @@ interface PublicationsRepository {
         states: Set<PublicationState>,
     ): List<Publication>
 
+    /** The remote ids of every publication of an account (to recognize the posts it already knows). */
+    suspend fun remoteIds(accountId: Long): Set<String>
+
     /** An account's live publications, newest first. */
     suspend fun listPublishedByAccount(accountId: Long, limit: Int): List<Publication>
 

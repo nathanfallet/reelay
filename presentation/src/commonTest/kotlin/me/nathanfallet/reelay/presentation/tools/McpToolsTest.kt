@@ -31,7 +31,7 @@ import kotlin.time.Duration.Companion.hours
 
 class McpToolsTest {
 
-    private val accounts = AccountsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
+    private val accounts = AccountsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     private val media = MediaRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk())
     private val posts = PostsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     private val publications = PublicationsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
@@ -51,7 +51,7 @@ class McpToolsTest {
     @Test
     fun `the catalog covers every surface`() {
         val expected = setOf(
-            "list_platforms", "list_accounts", "set_account_cadence", "check_cadence",
+            "list_platforms", "list_accounts", "set_account_cadence", "check_cadence", "import_published_posts",
             "upload_media", "list_media", "delete_media",
             "create_post", "update_post", "cancel_post", "delete_post", "get_post", "list_posts",
             "retry_publication", "register_manual_publication",

@@ -12,6 +12,8 @@ import me.nathanfallet.reelay.api.responses.accounts.AccountsResponse
 import me.nathanfallet.reelay.api.responses.accounts.PlatformsResponse
 import me.nathanfallet.reelay.domain.usecases.accounts.*
 import me.nathanfallet.reelay.domain.usecases.publications.CheckCadenceUseCase
+import me.nathanfallet.reelay.domain.usecases.publications.QueueImportUseCase
+import me.nathanfallet.reelay.presentation.extensions.postAction
 import me.nathanfallet.reelay.presentation.mappers.accounts.toAccountResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toCadenceVerdictResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toPlatformResponse
@@ -26,6 +28,7 @@ data class AccountsRoutesDependencies(
     val updateAccountCadenceUseCase: UpdateAccountCadenceUseCase,
     val deleteAccountUseCase: DeleteAccountUseCase,
     val checkCadenceUseCase: CheckCadenceUseCase,
+    val queueImportUseCase: QueueImportUseCase,
 )
 
 fun Route.accountsRoutes(dependencies: AccountsRoutesDependencies) = with(dependencies) {
@@ -44,6 +47,10 @@ fun Route.accountsRoutes(dependencies: AccountsRoutesDependencies) = with(depend
         val account = updateAccountCadenceUseCase(params.parent.id, request.maxPostsPerDay, request.minGapMinutes)
             ?: return@put call.respond(HttpStatusCode.NotFound, "Account ${params.parent.id} not found")
         call.respond(account.toAccountResponse())
+    }
+    postAction<AccountsApi.Id.Import> { params ->
+        if (queueImportUseCase(params.parent.id)) call.respond(HttpStatusCode.Accepted)
+        else call.respond(HttpStatusCode.NotFound, "Account ${params.parent.id} not found")
     }
     delete<AccountsApi.Id> { params ->
         if (deleteAccountUseCase(params.id)) call.respond(HttpStatusCode.NoContent)

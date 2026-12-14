@@ -16,4 +16,7 @@ object Messaging {
 
     /** Refresh the OAuth tokens of one account before they expire. */
     const val ROUTING_REFRESH_TOKENS = "accounts.refresh-tokens"
+
+    /** Import the posts already live on one account (whole history first, then what is new). */
+    const val ROUTING_IMPORT = "accounts.import"
 }

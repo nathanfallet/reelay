@@ -38,6 +38,18 @@ interface AccountsRepository {
     /** Pushes the next refresh time forward (a lease while the refresh job runs). */
     suspend fun setNextTokenRefresh(id: Long, at: Instant?)
 
+    /** Connected accounts whose import is due at [now], or that were never imported. */
+    suspend fun listDueForImport(now: Instant): List<Account>
+
+    /** When the account's posts were last imported, null before the first import. */
+    suspend fun lastImportAt(id: Long): Instant?
+
+    /** Sets when the import runs next (a lease while the import job runs, or "now" to run it soon). */
+    suspend fun setNextImport(id: Long, at: Instant)
+
+    /** Records a finished import at [at], and the next one. */
+    suspend fun markImported(id: Long, at: Instant, next: Instant)
+
     suspend fun delete(id: Long): Boolean
 
 }

@@ -4,12 +4,14 @@ import io.ktor.client.plugins.*
 import io.ktor.http.*
 import io.ktor.server.testing.*
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import me.nathanfallet.reelay.api.requests.accounts.UpdateCadenceRequest
 import me.nathanfallet.reelay.domain.models.accounts.CadenceRule
 import me.nathanfallet.reelay.domain.models.publications.CadenceVerdict
 import me.nathanfallet.reelay.domain.usecases.accounts.*
 import me.nathanfallet.reelay.domain.usecases.publications.CheckCadenceUseCase
+import me.nathanfallet.reelay.domain.usecases.publications.QueueImportUseCase
 import me.nathanfallet.reelay.presentation.routes.Fixtures
 import me.nathanfallet.reelay.presentation.routes.routesUnderTest
 import kotlin.test.Test
@@ -26,9 +28,10 @@ class AccountsRoutesTest {
     private val updateCadence = mockk<UpdateAccountCadenceUseCase>()
     private val deleteAccount = mockk<DeleteAccountUseCase>()
     private val checkCadence = mockk<CheckCadenceUseCase>()
+    private val queueImport = mockk<QueueImportUseCase>()
 
     private fun ApplicationTestBuilder.client() = routesUnderTest {
-        accountsRoutes(AccountsRoutesDependencies(listPlatforms, listAccounts, getAccount, updateCadence, deleteAccount, checkCadence))
+        accountsRoutes(AccountsRoutesDependencies(listPlatforms, listAccounts, getAccount, updateCadence, deleteAccount, checkCadence, queueImport))
     }
 
     @Test
@@ -55,6 +58,18 @@ class AccountsRoutesTest {
 
         val error = assertFailsWith<ClientRequestException> { client().accounts.updateCadence(1, UpdateCadenceRequest(0, null)) }
         assertEquals(HttpStatusCode.BadRequest, error.response.status)
+    }
+
+    @Test
+    fun `an import is queued for a known account only`() = testApplication {
+        coEvery { queueImport(1) } returns true
+        coEvery { queueImport(9) } returns false
+
+        val client = client()
+        client.accounts.importPublished(1)
+        coVerify { queueImport(1) }
+        val error = assertFailsWith<ClientRequestException> { client.accounts.importPublished(9) }
+        assertEquals(HttpStatusCode.NotFound, error.response.status)
     }
 
     @Test

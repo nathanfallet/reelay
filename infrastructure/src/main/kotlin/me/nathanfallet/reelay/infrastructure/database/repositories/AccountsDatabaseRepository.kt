@@ -13,7 +13,9 @@ import me.nathanfallet.reelay.infrastructure.secrets.SecretCipher
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.lessEq
+import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.*
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -144,6 +146,36 @@ class AccountsDatabaseRepository(
     override suspend fun setNextTokenRefresh(id: Long, at: Instant?) {
         transactionManager.suspendTransaction {
             Accounts.update({ Accounts.id eq id }) { it[nextTokenRefreshAt] = at }
+        }
+    }
+
+    override suspend fun listDueForImport(now: Instant): List<Account> =
+        transactionManager.suspendTransaction {
+            Accounts.selectAll()
+                .where {
+                    (Accounts.status eq AccountStatus.CONNECTED) and
+                        (Accounts.nextImportAt.isNull() or (Accounts.nextImportAt lessEq now))
+                }
+                .map { Accounts.toAccount(it) }
+        }
+
+    override suspend fun lastImportAt(id: Long): Instant? =
+        transactionManager.suspendTransaction {
+            Accounts.select(Accounts.lastImportAt).where { Accounts.id eq id }.firstOrNull()?.get(Accounts.lastImportAt)
+        }
+
+    override suspend fun setNextImport(id: Long, at: Instant) {
+        transactionManager.suspendTransaction {
+            Accounts.update({ Accounts.id eq id }) { it[nextImportAt] = at }
+        }
+    }
+
+    override suspend fun markImported(id: Long, at: Instant, next: Instant) {
+        transactionManager.suspendTransaction {
+            Accounts.update({ Accounts.id eq id }) {
+                it[lastImportAt] = at
+                it[nextImportAt] = next
+            }
         }
     }
 

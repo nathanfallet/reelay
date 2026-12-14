@@ -21,6 +21,7 @@ import me.nathanfallet.reelay.infrastructure.database.tables.Accounts
 import me.nathanfallet.reelay.infrastructure.secrets.SecretCipher
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.test.*
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -149,6 +150,29 @@ class DomainRepositoriesTest {
 
         assertTrue(posts.delete(post.id))
         assertNull(publications.get(publication.id))
+    }
+
+
+    @Test
+    fun `imports are scheduled per account, and an imported post keeps its publication date`() = runTest {
+        val account = account()
+        assertEquals(listOf(account.id), accounts.listDueForImport(t0).map { it.id }, "never imported: due")
+        assertNull(accounts.lastImportAt(account.id))
+
+        accounts.markImported(account.id, t0, t0 + 6.hours)
+        assertEquals(t0, accounts.lastImportAt(account.id))
+        assertTrue(accounts.listDueForImport(t0 + 1.hours).isEmpty())
+        assertEquals(listOf(account.id), accounts.listDueForImport(t0 + 6.hours).map { it.id })
+        accounts.setNextImport(account.id, t0 + 7.hours)
+        assertTrue(accounts.listDueForImport(t0 + 6.hours).isEmpty())
+
+        val post = posts.create(PostPayload(caption = "An old reel", mediaIds = emptyList()), createdAt = t0 - 400.days)
+        assertEquals(t0 - 400.days, posts.get(post.id)!!.createdAt)
+        val publication = publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.IMPORTED, PublicationState.PUBLISHED, t0)
+        publications.update(publication.copy(remoteId = "media-1"))
+        publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.SCHEDULED, t0)
+        assertEquals(setOf("media-1"), publications.remoteIds(account.id))
+        assertEquals(PublicationMethod.IMPORTED, publications.get(publication.id)!!.method)
     }
 
 }

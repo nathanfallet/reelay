@@ -30,9 +30,14 @@ What reelay does for every platform:
 - **One queue and a cadence guard.** reelay schedules everything itself. By default an account gets at
   most 4 posts per 24 hours, at least 90 minutes apart; both are configurable globally and per account.
   A refused slot comes with the reason and the next free time.
-- **Metric snapshots.** Readings are taken at H+1, H+2, H+6, H+24, D+3, D+7, then weekly. They are
-  append-only, so you keep the growth curve of every video and can compare videos at the same age. A
-  metric a platform does not give is `null`, never `0`.
+- **Metric snapshots.** Readings are taken at H+1, H+2, H+6, H+24, D+3, D+7, then weekly up to 90
+  days, and every post (old and imported ones included) is also read again every 24 hours for as long
+  as it is online, so its totals stay current. Readings are append-only: you keep the growth curve of
+  every video and can compare videos at the same age. A metric a platform does not give is `null`,
+  never `0`.
+- **Posts already published.** When an account is connected, reelay imports its whole history (and
+  then checks for new posts every 6 hours, which also picks up what you publish by hand in the apps), so
+  every post is measured, not only those reelay published.
 - **API or nothing.** Every number comes from an official API, read in the background. When a platform
   exposes nothing for a metric, reelay leaves it empty.
 - **Throttle alerts.** An alert is raised when a video is still under a few views at H+2, or when an
@@ -298,7 +303,8 @@ Notes:
 - **Posts**: create, schedule, cancel and retry posts. A post page shows its publications, the views
   over time, the retention curve when there is one, every metric reading, the comments and the comment
   triggers.
-- **Accounts**: connect accounts and set a per-account cadence.
+- **Accounts**: connect accounts, set a per-account cadence, and import the posts already published
+  (**Import posts**, also done on its own).
 - **Comments**: answer or ignore comments.
 - **Alerts**: throttling, expired authorizations and failed publications.
 - **Settings**: platform credentials and the defaults for publishing and monitoring.
@@ -318,7 +324,8 @@ Tools:
   `delete_media`
 - **Posts**: `create_post`, `update_post`, `cancel_post`, `delete_post`, `get_post`, `list_posts`,
   `retry_publication`, `register_manual_publication`
-- **Accounts**: `list_platforms`, `list_accounts`, `set_account_cadence`, `check_cadence`
+- **Accounts**: `list_platforms`, `list_accounts`, `set_account_cadence`, `check_cadence`,
+  `import_published_posts`
 - **Stats**: `list_publications`, `get_publication_metrics`, `refresh_metrics`, `get_retention_curve`,
   `top_posts`, `compare_publications`
 - **Comments**: `list_comments`, `list_unanswered_comments`, `reply_to_comment`, `ignore_comment`
@@ -337,6 +344,25 @@ curl -H "Authorization: Bearer $REELAY_ACCESS_TOKEN" "localhost:8090/api/stats/c
 
 The `client` module is a typed Kotlin Multiplatform client for this API. Any request that changes data
 and comes from a browser on another site is refused.
+
+### Posts already published
+
+reelay measures every post of a connected account, not only the ones it published:
+
+- **When.** The import runs as soon as an account is connected (its whole history), then every 6 hours
+  (only what is new). **Accounts → Import posts**, the `import_published_posts` MCP tool or
+  `POST /api/accounts/{id}/import` run it right away.
+- **What.** Each post found becomes a post with an *Imported* publication (caption and link from the
+  platform, no video file in reelay). Posts reelay knows already are never imported twice.
+  - Instagram: every media of the account (reels, photos, carousels).
+  - TikTok: the public videos (the Display API lists nothing else).
+  - YouTube: the public Shorts. The Data API has no "is a Short" field, so a public video of 3 minutes
+    or less counts as one.
+- **Stats.** The platforms only give today's totals, not the past: the growth curve of an old post
+  starts at its import. From then on it is read every 24 hours (**Settings → Monitoring → Refresh
+  metrics every**), and recent posts also get the age checkpoints.
+- **Comments.** Imported posts have no comment trigger, so no automatic DM is ever sent on their
+  comments. Comments are read on posts younger than the comment window of the settings.
 
 ## Development
 

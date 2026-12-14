@@ -406,4 +406,49 @@ class InstagramAdapterTest {
         assertEquals("graph.instagram.com", calls.single().host)
     }
 
+
+    @Test
+    fun `listPublished pages through every media until the last import`() = runTest {
+        on(HttpMethod.Get, "/v27.0/me/media") {
+            json("""{"data":[
+                {"id":"m3","caption":"Newest","media_type":"VIDEO","permalink":"https://www.instagram.com/reel/m3/","timestamp":"2026-11-30T10:00:00+0000"},
+                {"id":"m2","media_type":"IMAGE","permalink":"https://www.instagram.com/p/m2/","timestamp":"2026-11-20T10:00:00+0000"}
+            ],"paging":{"next":"https://graph.instagram.com/v27.0/me/media?after=c1"}}""")
+        }
+        on(HttpMethod.Get, "/v27.0/me/media") {
+            json("""{"data":[{"id":"m1","caption":"Old","media_type":"CAROUSEL_ALBUM","timestamp":"2026-01-01T10:00:00+0000"}]}""")
+        }
+
+        val listed = adapter.listPublished(account, tokens, after = Instant.parse("2026-06-01T00:00:00Z"))
+
+        assertEquals(listOf("m3", "m2"), listed.map { it.remoteId })
+        assertEquals("Newest", listed[0].caption)
+        assertEquals("", listed[1].caption, "a media without caption")
+        assertEquals("https://www.instagram.com/p/m2/", listed[1].remoteUrl)
+        assertEquals(Instant.parse("2026-11-30T10:00:00Z"), listed[0].publishedAt)
+        assertEquals("c1", calls[1].query["after"])
+    }
+
+    @Test
+    fun `listPublished with Unified login reads the account's own node on graph facebook com`() = runTest {
+        on(HttpMethod.Get, "/v27.0/1784/media") { json("""{"data":[{"id":"m1","timestamp":"2026-11-30T10:00:00+0000"}]}""") }
+
+        val listed = unified.listPublished(account, unifiedTokens, after = null)
+
+        assertEquals(listOf("m1"), listed.map { it.remoteId })
+        assertEquals("graph.facebook.com", calls.single().host)
+    }
+
+    @Test
+    fun `a photo is measured with the feed metrics`() = runTest {
+        on(HttpMethod.Get, "/v27.0/m2") { json("""{"media_type":"IMAGE","like_count":3,"comments_count":1}""") }
+        on(HttpMethod.Get, "/v27.0/m2/insights") { json("""{"data":[{"name":"reach","values":[{"value":40}]}]}""") }
+        val publication = request(listOf(asset(1))).publication.copy(remoteId = "m2")
+
+        val metrics = adapter.fetchMetrics(account, tokens, publication)
+
+        assertEquals(InstagramAdapter.CAROUSEL_METRICS.joinToString(","), calls[1].query["metric"])
+        assertEquals(40, metrics.reach)
+    }
+
 }

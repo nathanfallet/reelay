@@ -58,6 +58,7 @@ class AccountConnectionUseCasesTest {
         assertEquals(AccountStatus.CONNECTED, again.status)
         assertEquals(clock.now + 168.hours, again.nextTokenRefreshAt)
         assertEquals(1, accounts.accounts.size)
+        assertEquals(clock.now, accounts.nextImports[again.id], "its posts are imported right away")
     }
 
     @Test

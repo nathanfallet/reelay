@@ -61,6 +61,9 @@ class PublishingFixture(
     val setIgnored = SetCommentIgnoredUseCaseImpl(comments, clock)
     val createTrigger = CreateCommentTriggerUseCaseImpl(posts, publications, triggers, platformAdapters)
     val registerManual = RegisterManualPublicationUseCaseImpl(posts, accounts, publications, sessions, clock)
+    val importPublished = ImportPublishedUseCaseImpl(accounts, posts, publications, sessions, runtimeSettings, clock)
+    val dispatchImports = DispatchDueImportsUseCaseImpl(accounts, platformAdapters, jobs, clock)
+    val queueImport = QueueImportUseCaseImpl(accounts, jobs, clock)
 
     /** A post live on [account] since now, as the publish job leaves it. */
     suspend fun livePublication(account: me.nathanfallet.reelay.domain.models.accounts.Account): me.nathanfallet.reelay.domain.models.publications.Publication {
