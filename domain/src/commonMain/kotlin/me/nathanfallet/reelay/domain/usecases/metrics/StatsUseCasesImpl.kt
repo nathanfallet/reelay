@@ -52,7 +52,7 @@ class TopPublicationsUseCaseImpl(
         val recent = publicationsRepository.listPublished(accountId, platform, 500, 0)
             .filter { (it.publishedAt ?: it.scheduledAt) >= since }
         return assembler.assemble(recent)
-            .sortedWith(compareByDescending<PublicationStats> { it.latest?.values?.views ?: -1 }.thenByDescending { it.latest?.values?.reach ?: -1 })
+            .sortedWith(compareByDescending<PublicationStats> { it.latest?.values?.views ?: -1L }.thenByDescending { it.latest?.values?.reach ?: -1L })
             .take(limit)
     }
 }

@@ -77,6 +77,26 @@ class MetricsUseCasesTest {
     }
 
     @Test
+    fun `the top ranks publications with and without views together`() = runTest {
+        val account = f.accounts.add()
+        val withViews = f.livePublication(account)
+        val withoutViews = f.livePublication(account)
+        val unread = f.livePublication(account)
+        f.clock.advance(1.hours)
+        adapter.metrics = { MetricValues(views = 120, reach = 80) }
+        f.captureSnapshot(withViews.id)
+        adapter.metrics = { MetricValues(likes = 3) }
+        f.captureSnapshot(withoutViews.id)
+
+        val top = TopPublicationsUseCaseImpl(
+            f.publications, PublicationStatsAssembler(f.posts, f.accounts, f.snapshots), f.clock,
+        )(null, null, days = 7, limit = 5)
+
+        assertEquals(withViews.id, top.first().publication.id)
+        assertEquals(setOf(withoutViews.id, unread.id), top.drop(1).map { it.publication.id }.toSet())
+    }
+
+    @Test
     fun `an unknown metric stays null in the history`() = runTest {
         val publication = f.livePublication(f.accounts.add())
         adapter.metrics = { MetricValues(views = 12, reach = null) }

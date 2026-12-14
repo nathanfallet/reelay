@@ -16,7 +16,9 @@ import me.nathanfallet.reelay.domain.models.posts.PostPayload
 import me.nathanfallet.reelay.domain.models.posts.TrialReelStrategy
 import me.nathanfallet.reelay.domain.models.publications.PublicationMethod
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
+import me.nathanfallet.reelay.infrastructure.database.TransactionManager
 import me.nathanfallet.reelay.infrastructure.database.migratedH2
+import me.nathanfallet.reelay.infrastructure.database.migratedMySQL
 import me.nathanfallet.reelay.infrastructure.database.tables.Accounts
 import me.nathanfallet.reelay.infrastructure.secrets.SecretCipher
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -26,10 +28,8 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-/** The repositories of the normalized model, on a migrated H2 (the same SQL as MySQL). */
-class DomainRepositoriesTest {
-
-    private val transactionManager = migratedH2()
+/** The repositories of the normalized model, on a migrated database: H2 and a real MySQL below. */
+abstract class DomainRepositoriesContract(private val transactionManager: TransactionManager) {
     private val cipher = SecretCipher(ByteArray(32) { 9 })
     private val accounts = AccountsDatabaseRepository(transactionManager, cipher)
     private val media = MediaAssetsDatabaseRepository(transactionManager)
@@ -182,3 +182,8 @@ class DomainRepositoriesTest {
     }
 
 }
+
+class DomainRepositoriesTest : DomainRepositoriesContract(migratedH2())
+
+/** MySQL, where types and charsets don't always behave like H2's (skipped without Docker). */
+class DomainRepositoriesOnMySQLTest : DomainRepositoriesContract(migratedMySQL())
