@@ -225,6 +225,12 @@ Notes:
   Meta's docs). reelay's cadence guard stays far below that.
 - `Invalid platform app` when connecting means the app ID doesn't match the setup: the Meta app ID with
   Unified login (configuration ID set), the Instagram app ID with Instagram login.
+- If the login goes straight back to reelay with `Requires instagram_basic permission`, without asking
+  for a business portfolio or Instagram accounts, the configuration ID is the wrong one. Configurations
+  also exist under **Facebook Login for Business → Configurations**, but only the one created under
+  **API setup with Unified login → Configure your app** requests Instagram access. Then remove the app
+  under Facebook's **Settings & privacy → Settings → Business integrations** so Meta asks again, and
+  reconnect.
 
 ### YouTube
 

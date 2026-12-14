@@ -373,6 +373,18 @@ class InstagramAdapterTest {
     }
 
     @Test
+    fun `a configuration without Instagram access explains what to check`() = runTest {
+        on(HttpMethod.Get, "/v27.0/oauth/access_token") { json("""{"access_token":"system-user-token"}""") }
+        on(HttpMethod.Get, "/v27.0/me/assigned_instagram_accounts") {
+            json("""{"error":{"message":"(#100) Requires instagram_basic permission to manage the object","code":100}}""", HttpStatusCode.BadRequest)
+        }
+
+        val error = assertFailsWith<PlatformException.Rejected> { unified.completeAuthorization("c", "https://reelay.example/cb", null) }
+        assertTrue(error.message!!.contains("API setup with Unified login"))
+        assertTrue(error.message!!.contains("instagram_basic permission"), "Meta's own message is kept")
+    }
+
+    @Test
     fun `an account connected with Unified login calls graph facebook com with its own id`() = runTest {
         on(HttpMethod.Post, "/v27.0/1784/media") { json("""{"id":"container-1"}""") }
         on(HttpMethod.Post, "/v27.0/1784/messages") { json("""{"recipient_id":"r","message_id":"m-1"}""") }

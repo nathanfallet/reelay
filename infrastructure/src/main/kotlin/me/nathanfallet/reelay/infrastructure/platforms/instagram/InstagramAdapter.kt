@@ -146,12 +146,15 @@ class InstagramAdapter(
             }
         }
         val tokens = tokensFrom(exchanged, emptyList()).copy(kind = UNIFIED)
-        val shared = facebookGraph.get(
-            "me/assigned_instagram_accounts", tokens.accessToken, mapOf("fields" to "id,username", "limit" to "100"),
-        ).array("data").orEmpty().mapNotNull { it as? JsonObject }
-        if (shared.isEmpty()) throw PlatformException.Rejected(
-            "The login shared no Instagram account. Connect again and select your Instagram professional account."
-        )
+        val shared = try {
+            facebookGraph.get(
+                "me/assigned_instagram_accounts", tokens.accessToken, mapOf("fields" to "id,username", "limit" to "100"),
+            ).array("data").orEmpty().mapNotNull { it as? JsonObject }
+        } catch (e: PlatformException.Rejected) {
+            // Typically "(#100) Requires instagram_basic permission": the configuration asks for no Instagram access.
+            throw PlatformException.Rejected("$NO_INSTAGRAM_ACCESS (${e.message})")
+        }
+        if (shared.isEmpty()) throw PlatformException.Rejected(NO_INSTAGRAM_ACCESS)
         return shared.mapNotNull { item ->
             val id = item.string("id") ?: return@mapNotNull null
             val profile = runCatching {
@@ -521,6 +524,13 @@ class InstagramAdapter(
 
         /** [AccountTokens.kind] of a Unified login token. */
         const val UNIFIED = "unified"
+
+        private const val NO_INSTAGRAM_ACCESS =
+            "The login shared no Instagram account. Check that the configuration ID in Settings is the one " +
+                    "created under API setup with Unified login (not under Facebook Login for Business), that " +
+                    "this configuration asks for an Instagram account with instagram_basic, and that your Instagram " +
+                    "account belongs to the business portfolio you picked. Then remove the app from Facebook's " +
+                    "Business integrations settings and connect again."
 
         /** The Instagram login scopes; with Unified login, the configuration holds the permissions. */
         val SCOPES = listOf(
