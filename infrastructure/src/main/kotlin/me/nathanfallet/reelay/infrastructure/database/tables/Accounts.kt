@@ -25,6 +25,7 @@ object Accounts : LongIdTable() {
     val nextTokenRefreshAt = timestamp("next_token_refresh_at").nullable()
     val lastImportAt = timestamp("last_import_at").nullable()
     val nextImportAt = timestamp("next_import_at").nullable()
+    val lastImportError = text("last_import_error").nullable()
     val createdAt = timestamp("created_at")
     val updatedAt = timestamp("updated_at")
 
@@ -47,6 +48,9 @@ object Accounts : LongIdTable() {
         nextTokenRefreshAt = row[nextTokenRefreshAt],
         createdAt = row[createdAt],
         updatedAt = row[updatedAt],
+        lastImportAt = row[lastImportAt],
+        nextImportAt = row[nextImportAt],
+        lastImportError = row[lastImportError],
     )
 
 }

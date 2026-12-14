@@ -30,7 +30,7 @@
             <div class="table-scroll">
                 <table class="kw-table">
                     <thead><tr>
-                        <th>Account</th><th>Status</th><th>Cadence</th><th class="col-when">Connected</th><th class="nosort"></th>
+                        <th>Account</th><th>Status</th><th>Cadence</th><th class="col-when">Connected</th><th class="col-when">Last import</th><th class="nosort"></th>
                     </tr></thead>
                     <tbody>
                     <#list view.accounts as a>
@@ -51,6 +51,8 @@
                                 </form>
                             </td>
                             <td class="col-when muted">${a.connected}</td>
+                            <td class="col-when muted">${a.lastImport}
+                                <#if a.importError??><div class="err">${a.importError}</div></#if></td>
                             <td class="row-actions">
                                 <form class="inline-form" method="post" action="/accounts/${a.id}/import"
                                       title="Bring in the posts already on the account (also done on its own every 6 hours)">

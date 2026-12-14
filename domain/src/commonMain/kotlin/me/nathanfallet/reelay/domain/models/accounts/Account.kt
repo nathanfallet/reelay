@@ -9,6 +9,8 @@ import kotlin.time.Instant
  * ([AccountTokens], sealed at rest) so that no listing ever carries them.
  *
  * [maxPostsPerDay] and [minGapMinutes] override the cadence defaults of the settings when set.
+ * [lastImportAt] is when the posts already on the account were last imported successfully,
+ * [lastImportError] why the latest import failed (null once one succeeds).
  */
 @Serializable
 data class Account(
@@ -26,6 +28,9 @@ data class Account(
     val nextTokenRefreshAt: Instant?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val lastImportAt: Instant? = null,
+    val nextImportAt: Instant? = null,
+    val lastImportError: String? = null,
 )
 
 /** Whether an account can be used. */

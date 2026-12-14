@@ -361,6 +361,8 @@ reelay measures every post of a connected account, not only the ones it publishe
 - **Stats.** The platforms only give today's totals, not the past: the growth curve of an old post
   starts at its import. From then on it is read every 24 hours (**Settings → Monitoring → Refresh
   metrics every**), and recent posts also get the age checkpoints.
+- **Follow-up.** The **Last import** column of **Accounts** (and `lastImportAt`, `lastImportError` in the
+  API and `list_accounts`) tells when the posts were last imported, or why the latest import failed.
 - **Comments.** Imported posts have no comment trigger, so no automatic DM is ever sent on their
   comments. Comments are read on posts younger than the comment window of the settings.
 

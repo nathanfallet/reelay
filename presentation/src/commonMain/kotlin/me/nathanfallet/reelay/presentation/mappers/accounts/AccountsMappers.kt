@@ -27,6 +27,9 @@ fun Account.toAccountResponse() = AccountResponse(
     minGapMinutes = minGapMinutes,
     tokenExpiresAt = tokenExpiresAt,
     createdAt = createdAt,
+    lastImportAt = lastImportAt,
+    nextImportAt = nextImportAt,
+    lastImportError = lastImportError,
 )
 
 fun CadenceVerdict.toCadenceVerdictResponse() = CadenceVerdictResponse(

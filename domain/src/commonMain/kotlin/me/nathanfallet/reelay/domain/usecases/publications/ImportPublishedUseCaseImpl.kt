@@ -68,16 +68,23 @@ class ImportPublishedUseCaseImpl(
         } catch (e: CancellationException) {
             throw e
         } catch (e: PlatformException.RateLimited) {
-            accountsRepository.setNextImport(accountId, now + e.retryAfter)
-            ImportResult(0, e.message)
+            failed(accountId, e, now + e.retryAfter)
         } catch (e: PlatformException.AuthExpired) {
             accountsRepository.updateStatus(accountId, AccountStatus.NEEDS_REAUTH, e.message)
-            accountsRepository.setNextImport(accountId, now + INTERVAL)
-            ImportResult(0, e.message)
+            failed(accountId, e, now + INTERVAL)
         } catch (e: PlatformException) {
-            accountsRepository.setNextImport(accountId, now + INTERVAL)
-            ImportResult(0, e.message)
+            failed(accountId, e, now + INTERVAL)
+        } catch (e: Exception) {
+            // Unexpected: keep the reason on the account, and let the job be retried.
+            accountsRepository.markImportFailed(accountId, e.message ?: e::class.simpleName.orEmpty(), null)
+            throw e
         }
+    }
+
+    private suspend fun failed(accountId: Long, e: PlatformException, next: kotlin.time.Instant): ImportResult {
+        val message = e.message ?: e::class.simpleName.orEmpty()
+        accountsRepository.markImportFailed(accountId, message, next)
+        return ImportResult(0, message)
     }
 
     companion object {

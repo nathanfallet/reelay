@@ -33,6 +33,9 @@ data class AccountResponse(
     val minGapMinutes: Int?,
     val tokenExpiresAt: Instant?,
     val createdAt: Instant,
+    val lastImportAt: Instant? = null,
+    val nextImportAt: Instant? = null,
+    val lastImportError: String? = null,
 )
 
 @Serializable

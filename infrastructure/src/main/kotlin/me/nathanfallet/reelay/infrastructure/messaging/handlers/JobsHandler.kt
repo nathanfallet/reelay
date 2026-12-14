@@ -5,6 +5,7 @@ import dev.kourier.amqp.channel.AMQPChannel
 import me.nathanfallet.reelay.infrastructure.extensions.handleWithRetryAndDead
 import me.nathanfallet.reelay.infrastructure.messaging.MessageHandler
 import me.nathanfallet.reelay.infrastructure.messaging.MessageHandlerResult
+import kotlinx.coroutines.CancellationException
 import org.slf4j.LoggerFactory
 
 /**
@@ -29,7 +30,15 @@ class JobsHandler(
             logger.warn("[jobs] ignoring a message with unknown routing key {}", routingKey)
         } else {
             logger.info("[jobs] {} (attempt {})", routingKey, it.retryCount + 1)
-            job(delivery.message.body.decodeToString())
+            try {
+                job(delivery.message.body.decodeToString())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Retried (then dead-lettered) by the caller: say why, or the failure stays silent.
+                logger.warn("[jobs] {} failed (attempt {})", routingKey, it.retryCount + 1, e)
+                throw e
+            }
         }
         MessageHandlerResult.Success
     }

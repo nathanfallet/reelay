@@ -109,6 +109,7 @@ class FakeAccountsRepository(private val clock: Clock) : AccountsRepository {
 
     val lastImports = mutableMapOf<Long, Instant>()
     val nextImports = mutableMapOf<Long, Instant>()
+    val importErrors = mutableMapOf<Long, String>()
     override suspend fun listDueForImport(now: Instant) = accounts.values.filter {
         it.status == AccountStatus.CONNECTED && (nextImports[it.id]?.let { next -> next <= now } ?: true)
     }
@@ -119,6 +120,11 @@ class FakeAccountsRepository(private val clock: Clock) : AccountsRepository {
     override suspend fun markImported(id: Long, at: Instant, next: Instant) {
         lastImports[id] = at
         nextImports[id] = next
+        importErrors.remove(id)
+    }
+    override suspend fun markImportFailed(id: Long, error: String, next: Instant?) {
+        importErrors[id] = error
+        if (next != null) nextImports[id] = next
     }
 
     override suspend fun delete(id: Long) = accounts.remove(id) != null

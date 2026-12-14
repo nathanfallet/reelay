@@ -83,6 +83,20 @@ class ImportPublishedUseCaseTest {
         assertEquals("Slow down", result.error)
         assertEquals(now + 20.minutes, fixture.accounts.nextImports[account.id])
         assertNull(fixture.accounts.lastImports[account.id])
+        assertEquals("Slow down", fixture.accounts.importErrors[account.id], "the reason stays on the account")
+    }
+
+    @Test
+    fun `an unexpected failure is kept on the account and the job retried, a success clears it`() = runTest {
+        val account = fixture.accounts.add()
+        fixture.adapter().published = { throw IllegalStateException("Incorrect string value") }
+
+        assertFailsWith<IllegalStateException> { fixture.importPublished(account.id) }
+        assertEquals("Incorrect string value", fixture.accounts.importErrors[account.id])
+
+        fixture.adapter().published = { listOf(remote("a", 2.days)) }
+        assertEquals(1, fixture.importPublished(account.id).imported)
+        assertNull(fixture.accounts.importErrors[account.id])
     }
 
     @Test

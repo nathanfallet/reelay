@@ -182,6 +182,8 @@ data class AccountView(
     val maxPostsPerDay: String,
     val minGapMinutes: String,
     val connected: String,
+    val lastImport: String,
+    val importError: String?,
 )
 
 data class AccountsView(

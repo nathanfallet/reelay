@@ -1,6 +1,10 @@
 package me.nathanfallet.reelay.infrastructure.database
 
 import me.nathanfallet.reelay.infrastructure.database.tables.*
+import org.flywaydb.core.Flyway
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.migration.jdbc.MigrationUtils
 import org.junit.jupiter.api.Assumptions.assumeTrue
@@ -47,6 +51,35 @@ class MigrationsTest {
     }
 
     @Test
+    fun aThreeByteUtf8DatabaseIsMovedToUtf8mb4() {
+        // As the Bitnami chart sets it up: utf8 (3 bytes), with the tables already created.
+        val factory = mysql("legacy", charset = "utf8mb3 COLLATE utf8mb3_general_ci")
+        Migrations.migrate(Flyway.configure().dataSource(url("legacy"), container.username, container.password))
+
+        factory.migrate()
+        // A second boot finds nothing to convert.
+        factory.migrate()
+
+        DriverManager.getConnection(url("legacy"), container.username, container.password).use { connection ->
+            val collations = connection.createStatement().executeQuery(
+                "SELECT DISTINCT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'legacy'"
+            ).use { rows -> buildList { while (rows.next()) add(rows.getString(1)) } }
+            assertEquals(listOf("utf8mb4_unicode_ci"), collations)
+        }
+        transaction(factory.getDatabase()) {
+            val id = Posts.insertAndGetId {
+                it[caption] = "Bowl 🥗 du midi 💪"
+                it[hashtags] = "[]"
+                it[postOptions] = "{}"
+                it[createdAt] = kotlin.time.Clock.System.now()
+                it[updatedAt] = kotlin.time.Clock.System.now()
+            }
+            assertEquals("Bowl 🥗 du midi 💪", Posts.selectAll().where { Posts.id eq id }.single()[Posts.caption])
+        }
+        assertEquals(emptyList(), missingStatements(factory), "the converted schema still matches the tables")
+    }
+
+    @Test
     fun migrationsRunOnH2() {
         val factory = H2DatabaseFactory(DatabaseConfig(protocol = "h2", name = "migrations-test"))
         factory.migrate()
@@ -60,10 +93,10 @@ class MigrationsTest {
         }
 
     /** A new, empty database on the shared MySQL container. */
-    private fun mysql(name: String): DatabaseFactory {
+    private fun mysql(name: String, charset: String? = null): DatabaseFactory {
         assumeTrue(DockerClientFactory.instance().isDockerAvailable, "Docker is needed for the MySQL checks")
         DriverManager.getConnection(container.jdbcUrl, container.username, container.password).use {
-            it.createStatement().execute("CREATE DATABASE `$name`")
+            it.createStatement().execute("CREATE DATABASE `$name`" + charset?.let { c -> " CHARACTER SET $c" }.orEmpty())
         }
         return MySQLDatabaseFactory(
             DatabaseConfig(
@@ -77,6 +110,8 @@ class MigrationsTest {
             )
         )
     }
+
+    private fun url(name: String) = "jdbc:mysql://${container.host}:${container.firstMappedPort}/$name"
 
     companion object {
 

@@ -175,6 +175,16 @@ class AccountsDatabaseRepository(
             Accounts.update({ Accounts.id eq id }) {
                 it[lastImportAt] = at
                 it[nextImportAt] = next
+                it[lastImportError] = null
+            }
+        }
+    }
+
+    override suspend fun markImportFailed(id: Long, error: String, next: Instant?) {
+        transactionManager.suspendTransaction {
+            Accounts.update({ Accounts.id eq id }) {
+                it[lastImportError] = error
+                if (next != null) it[nextImportAt] = next
             }
         }
     }

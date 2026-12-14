@@ -21,7 +21,8 @@ class MySQLDatabaseFactory(
         HikariDataSource(
             HikariConfig().apply {
                 poolName = "hikari-${config.name}"
-                jdbcUrl = "jdbc:mysql://${config.host}:${config.port}/${config.name}"
+                // UTF-8 is utf8mb4 for the driver: captions and comments are full of emoji.
+                jdbcUrl = "jdbc:mysql://${config.host}:${config.port}/${config.name}?characterEncoding=UTF-8"
                 driverClassName = "com.mysql.cj.jdbc.Driver"
                 username = config.user
                 password = config.password
@@ -45,8 +46,40 @@ class MySQLDatabaseFactory(
 
     override fun getDatabase(): Database = db
 
-    override fun migrate() = Migrations.migrate(Flyway.configure().dataSource(dataSource))
+    override fun migrate() {
+        // Some servers (the Bitnami chart among them) default to the 3-byte utf8, which can't store
+        // emoji: the database and its tables are moved to utf8mb4, once, before and after migrating.
+        utf8mb4 { statement ->
+            statement.execute("ALTER DATABASE `${config.name}` CHARACTER SET $CHARSET COLLATE $COLLATION")
+        }
+        Migrations.migrate(Flyway.configure().dataSource(dataSource))
+        utf8mb4 { statement ->
+            val tables = statement.executeQuery(
+                "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() " +
+                    "AND TABLE_TYPE = 'BASE TABLE' AND TABLE_COLLATION NOT LIKE '$CHARSET%'"
+            ).use { rows -> buildList { while (rows.next()) add(rows.getString(1)) } }
+            // Foreign keys tie columns of the same charset: lift the checks while every table moves.
+            statement.execute("SET FOREIGN_KEY_CHECKS = 0")
+            try {
+                tables.forEach { statement.execute("ALTER TABLE `$it` CONVERT TO CHARACTER SET $CHARSET COLLATE $COLLATION") }
+            } finally {
+                statement.execute("SET FOREIGN_KEY_CHECKS = 1")
+            }
+        }
+    }
+
+    private fun utf8mb4(block: (java.sql.Statement) -> Unit) {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use(block)
+            connection.commit()
+        }
+    }
 
     override fun isHealthy(): Boolean = !dataSource.isClosed && dataSource.isRunning
+
+    private companion object {
+        const val CHARSET = "utf8mb4"
+        const val COLLATION = "utf8mb4_unicode_ci"
+    }
 
 }

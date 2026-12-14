@@ -40,6 +40,9 @@ fun Route.accountsWebRoutes(dependencies: DashboardWebRoutesDependencies) = with
                                 maxPostsPerDay = it.maxPostsPerDay?.toString().orEmpty(),
                                 minGapMinutes = it.minGapMinutes?.toString().orEmpty(),
                                 connected = format.time(it.createdAt),
+                                lastImport = it.lastImportAt?.let { at -> format.time(at) }
+                                    ?: if (it.lastImportError == null) "Not yet" else "Never",
+                                importError = it.lastImportError,
                             )
                         },
                         defaultMaxPostsPerDay = runtimeSettings.int(Setting.CADENCE_MAX_POSTS_PER_DAY).toString(),

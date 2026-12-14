@@ -47,8 +47,11 @@ interface AccountsRepository {
     /** Sets when the import runs next (a lease while the import job runs, or "now" to run it soon). */
     suspend fun setNextImport(id: Long, at: Instant)
 
-    /** Records a finished import at [at], and the next one. */
+    /** Records a finished import at [at] (clearing the last error), and the next one. */
     suspend fun markImported(id: Long, at: Instant, next: Instant)
+
+    /** Records why an import failed, and the next one when it changes. */
+    suspend fun markImportFailed(id: Long, error: String, next: Instant?)
 
     suspend fun delete(id: Long): Boolean
 
