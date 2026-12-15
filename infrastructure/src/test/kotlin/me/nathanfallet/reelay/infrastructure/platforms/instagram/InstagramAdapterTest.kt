@@ -313,9 +313,10 @@ class InstagramAdapterTest {
     fun `a private reply answers the comment in a DM`() = runTest {
         on(HttpMethod.Post, "/v27.0/me/messages") { json("""{"recipient_id":"u1","message_id":"m-1"}""") }
 
-        val id = adapter.sendPrivateReply(account, tokens, "c1", "Here is the link")
+        val sent = adapter.sendPrivateReply(account, tokens, "c1", "Here is the link")
 
-        assertEquals("m-1", id)
+        assertEquals("m-1", sent.messageId)
+        assertEquals("u1", sent.recipientId)
         val body = Json.parseToJsonElement(calls.single().body).jsonObject
         assertEquals("c1", body["recipient"]!!.jsonObject["comment_id"]!!.jsonPrimitive.content)
         assertEquals("Here is the link", body["message"]!!.jsonObject["text"]!!.jsonPrimitive.content)
@@ -406,7 +407,7 @@ class InstagramAdapterTest {
         on(HttpMethod.Post, "/v27.0/1784/messages") { json("""{"recipient_id":"r","message_id":"m-1"}""") }
 
         unified.publish(account, unifiedTokens, request(listOf(asset(1))))
-        val messageId = unified.sendPrivateReply(account, unifiedTokens, "c1", "Here is the link")
+        val messageId = unified.sendPrivateReply(account, unifiedTokens, "c1", "Here is the link").messageId
 
         assertEquals("m-1", messageId)
         assertTrue(calls.all { it.host == "graph.facebook.com" && it.authorization == "Bearer system-user-token" })
@@ -431,16 +432,30 @@ class InstagramAdapterTest {
         assertTrue(adapter.subscribeToCommentNotifications(account, tokens))
 
         assertEquals(listOf("graph.facebook.com", "graph.instagram.com"), calls.map { it.host })
-        assertTrue(calls.all { "subscribed_fields=comments" in it.body || it.query["subscribed_fields"] == "comments" })
+        assertTrue(calls.all { "subscribed_fields=comments%2Cmessaging_seen" in it.body || it.query["subscribed_fields"] == "comments,messaging_seen" })
     }
 
     @Test
     fun `a refused webhook subscription is reported, never thrown`() = runTest {
-        on(HttpMethod.Post, "/v27.0/me/subscribed_apps") {
-            json("""{"error":{"message":"(#10) Application does not have permission for this action","code":10}}""", HttpStatusCode.BadRequest)
+        repeat(2) {
+            on(HttpMethod.Post, "/v27.0/me/subscribed_apps") {
+                json("""{"error":{"message":"(#10) Application does not have permission for this action","code":10}}""", HttpStatusCode.BadRequest)
+            }
         }
 
         assertFalse(adapter.subscribeToCommentNotifications(account, tokens))
+    }
+
+    @Test
+    fun `without messaging access, the account still gets comment webhooks`() = runTest {
+        on(HttpMethod.Post, "/v27.0/me/subscribed_apps") {
+            json("""{"error":{"message":"(#200) Requires instagram_business_manage_messages","code":200}}""", HttpStatusCode.BadRequest)
+        }
+        on(HttpMethod.Post, "/v27.0/me/subscribed_apps") { json("""{"success":true}""") }
+
+        assertTrue(adapter.subscribeToCommentNotifications(account, tokens))
+        assertEquals(2, calls.size)
+        assertTrue("messaging_seen" !in calls.last().body && calls.last().query["subscribed_fields"] != "comments,messaging_seen")
     }
 
 

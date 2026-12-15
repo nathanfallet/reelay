@@ -3,6 +3,8 @@ package me.nathanfallet.reelay.domain.usecases.comments
 import kotlinx.coroutines.test.runTest
 import me.nathanfallet.reelay.domain.models.comments.CommentNotification
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
+import me.nathanfallet.reelay.domain.models.comments.DmSeen
 import me.nathanfallet.reelay.domain.models.comments.RemoteComment
 import me.nathanfallet.reelay.domain.models.platforms.Platform
 import me.nathanfallet.reelay.domain.models.platforms.PlatformException
@@ -87,6 +89,46 @@ class CommentPollingAndNotificationsTest {
 
         assertFalse(f.receiveCommentNotification(CommentNotification(Platform.INSTAGRAM, account.remoteId, "unknown-media", remote("c1", "hi"))))
         assertTrue(f.comments.comments.isEmpty())
+    }
+
+    @Test
+    fun `a read receipt marks the DMs that person opened, and the summary counts them`() = runTest {
+        val account = f.accounts.add()
+        val publication = f.livePublication(account)
+        f.createTrigger(CommentTriggerPayload(publication.postId, "SAUCE", "Here it is"))
+        adapter.privateReply = { commentId, _ -> "mid-$commentId" }
+        adapter.privateReplyRecipient = { commentId -> "igsid-$commentId" }
+        adapter.comments = { listOf(remote("c1", "sauce", author = "ana"), remote("c2", "sauce!", author = "bob")) }
+        f.pollComments(publication.id)
+
+        val sent = f.triggers.deliveries.associateBy { it.dmMessageId }
+        assertEquals("igsid-c1", sent.getValue("mid-c1").dmRecipientId, "what Instagram returned is kept")
+
+        val seenAt = f.clock.now + 3.minutes
+        // By the message id...
+        assertEquals(1, f.recordDmSeen(listOf(DmSeen(Platform.INSTAGRAM, account.remoteId, "igsid-c1", "mid-c1", seenAt, seenAt))))
+        // ...or by the person, for every message up to the receipt (a later message of the thread was read).
+        assertEquals(1, f.recordDmSeen(listOf(DmSeen(Platform.INSTAGRAM, account.remoteId, "igsid-c2", "mid-other", seenAt, seenAt))))
+        // A conversation reelay never wrote in, or a receipt already recorded, changes nothing.
+        assertEquals(0, f.recordDmSeen(listOf(DmSeen(Platform.INSTAGRAM, account.remoteId, "igsid-c1", "mid-c1", seenAt, seenAt))))
+        assertEquals(0, f.recordDmSeen(listOf(DmSeen(Platform.INSTAGRAM, account.remoteId, "stranger", null, seenAt, seenAt))))
+
+        assertTrue(f.triggers.deliveries.all { it.dmSeenAt == seenAt })
+        assertEquals(DeliverySummary(sent = 2, failed = 0, pending = 0, seen = 2), f.listDeliveries.summary(publication.postId))
+    }
+
+    @Test
+    fun `a receipt older than the DM does not mark it`() = runTest {
+        val account = f.accounts.add()
+        val publication = f.livePublication(account)
+        f.createTrigger(CommentTriggerPayload(publication.postId, "SAUCE", "Here it is"))
+        adapter.comments = { listOf(remote("c1", "sauce", author = "ana")) }
+        f.pollComments(publication.id)
+
+        val before = f.clock.now - 1.hours
+        assertEquals(0, f.recordDmSeen(listOf(DmSeen(Platform.INSTAGRAM, account.remoteId, "u-ana", null, before, before))))
+        assertEquals(1, f.recordDmSeen(listOf(DmSeen(Platform.INSTAGRAM, account.remoteId, "u-ana", null, f.clock.now, f.clock.now))))
+        assertEquals(DeliverySummary(sent = 1, failed = 0, pending = 0, seen = 1), f.listDeliveries.summary())
     }
 
 }

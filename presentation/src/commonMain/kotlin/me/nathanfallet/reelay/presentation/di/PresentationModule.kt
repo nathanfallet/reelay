@@ -32,7 +32,7 @@ val presentationModule: Module = module {
     // The MCP server (single source of the tool catalog: mounted at /mcp and read by the guide page).
     single { mcpServer(get(), get(), get(), get(), get(), get(), get()) }
     single { WebRoutesDependencies(get()) }
-    single { InstagramWebhookRoutesDependencies(get(), get()) }
+    single { InstagramWebhookRoutesDependencies(get(), get(), get()) }
     single { DashboardWebRoutesDependencies(get(), get(), get(), get(), get(), get(), get()) }
     single { SettingsWebRoutesDependencies(get(), get()) }
     single { OAuthWebRoutesDependencies(get(), get(), get()) }

@@ -59,7 +59,19 @@ data class DeliveryResponse(
     val publicReplyStatus: String?,
     val publicReplyError: String?,
     val createdAt: Instant,
+    /** When the person opened the DM (Instagram read receipt), null while unknown. */
+    val dmSeenAt: Instant? = null,
+    /** The DM's id on the platform, as it returned it. */
+    val dmMessageId: String? = null,
 )
 
+/** The DMs of a post (or of every post), by outcome. */
 @Serializable
-data class DeliveriesResponse(val deliveries: List<DeliveryResponse>)
+data class DeliverySummaryResponse(val sent: Int, val failed: Int, val pending: Int, val seen: Int)
+
+@Serializable
+data class DeliveriesResponse(
+    val deliveries: List<DeliveryResponse>,
+    /** Counts over every DM of the post (or of all posts), not only this page. */
+    val summary: DeliverySummaryResponse? = null,
+)

@@ -72,7 +72,8 @@ class CommentIngestor(
             createdAt = now,
         ) ?: return // This person already got this post's message.
 
-        val dm = commentResponder.send(session, comment, ReplyKind.PRIVATE_DM, trigger.dmMessage, trigger.id)
+        val sent = commentResponder.sendTracked(session, comment, ReplyKind.PRIVATE_DM, trigger.dmMessage, trigger.id)
+        val dm = sent.reply
         val public = trigger.publicReply
             ?.takeIf { dm.status == DeliveryStatus.SENT && Capability.REPLY_TO_COMMENT in session.adapter.capabilities }
             ?.let { commentResponder.send(session, comment, ReplyKind.PUBLIC, it, trigger.id) }
@@ -83,6 +84,8 @@ class CommentIngestor(
             publicReplyStatus = public?.status ?: if (trigger.publicReply != null) DeliveryStatus.FAILED else null,
             publicReplyError = public?.error ?: if (trigger.publicReply != null && public == null) "Not sent: the DM failed." else null,
             updatedAt = clock.now(),
+            dmMessageId = dm.remoteId,
+            dmRecipientId = sent.recipientRemoteId,
         )
     }
 

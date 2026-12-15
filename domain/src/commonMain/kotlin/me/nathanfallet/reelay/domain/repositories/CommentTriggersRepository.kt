@@ -3,6 +3,7 @@ package me.nathanfallet.reelay.domain.repositories
 import me.nathanfallet.reelay.domain.models.comments.CommentTrigger
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
 import me.nathanfallet.reelay.domain.models.comments.DeliveryStatus
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
 import me.nathanfallet.reelay.domain.models.comments.TriggerDelivery
 import kotlin.time.Instant
 
@@ -41,7 +42,19 @@ interface CommentTriggersRepository {
         publicReplyStatus: DeliveryStatus?,
         publicReplyError: String?,
         updatedAt: Instant,
+        dmMessageId: String? = null,
+        dmRecipientId: String? = null,
     )
+
+    /**
+     * Marks as seen at [seenAt] the sent DMs not seen yet that are [messageId], or that went to
+     * [recipientId] (by the recipient the platform returned, or the commenter's id) and were sent up to
+     * [upTo]. Returns how many were marked.
+     */
+    suspend fun markDeliveriesSeen(recipientId: String, messageId: String?, upTo: Instant, seenAt: Instant): Int
+
+    /** The DMs of [postId] (every post when null), by outcome. */
+    suspend fun summarizeDeliveries(postId: Long?): DeliverySummary
 
     /** The DM journal, newest first, optionally for one post. */
     suspend fun listDeliveries(postId: Long?, limit: Int, offset: Int): List<TriggerDelivery>

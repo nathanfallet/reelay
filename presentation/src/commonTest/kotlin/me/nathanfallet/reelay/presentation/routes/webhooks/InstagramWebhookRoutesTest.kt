@@ -16,6 +16,8 @@ import me.nathanfallet.reelay.domain.models.settings.Setting
 import me.nathanfallet.reelay.domain.repositories.SettingsRepository
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
 import me.nathanfallet.reelay.domain.usecases.comments.QueueCommentNotificationsUseCase
+import me.nathanfallet.reelay.domain.usecases.comments.RecordDmSeenUseCase
+import me.nathanfallet.reelay.domain.models.comments.DmSeen
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import kotlin.test.Test
@@ -33,9 +35,10 @@ class InstagramWebhookRoutesTest {
         coEvery { repository.get(Setting.INSTAGRAM_APP_SECRET) } returns "app-secret"
     }
     private val queue = mockk<QueueCommentNotificationsUseCase>(relaxed = true)
+    private val recordSeen = mockk<RecordDmSeenUseCase>(relaxed = true)
 
     private fun ApplicationTestBuilder.serve() = application {
-        routing { instagramWebhookRoutes(InstagramWebhookRoutesDependencies(queue, RuntimeSettings(settings))) }
+        routing { instagramWebhookRoutes(InstagramWebhookRoutesDependencies(queue, RuntimeSettings(settings), recordSeen)) }
     }
 
     private fun sign(body: String, secret: String = "app-secret") = "sha256=" +
@@ -125,6 +128,50 @@ class InstagramWebhookRoutesTest {
         val mentions = """{"object":"instagram","entry":[{"id":"1","time":1,"changes":[{"field":"mentions","value":{}}]}]}"""
         assertEquals(emptyList(), parseInstagramComments(Json.parseToJsonElement(page).jsonObject, now))
         assertEquals(emptyList(), parseInstagramComments(Json.parseToJsonElement(mentions).jsonObject, now))
+    }
+
+    private val readReceipt = """
+        {"object":"instagram","entry":[{"id":"17841400000000001","time":1765829000000,"messaging":[
+        {"sender":{"id":"igsid-990"},"recipient":{"id":"17841400000000001"},"timestamp":1765829000000,"read":{"mid":"mid-14"}},
+        {"sender":{"id":"17841400000000001"},"recipient":{"id":"igsid-990"},"timestamp":1765829000000,"read":{"mid":"mid-x"}}]}]}
+    """.trimIndent()
+
+    @Test
+    fun `a signed read receipt marks the DMs that person opened`() = testApplication {
+        serve()
+        val receipts = slot<List<DmSeen>>()
+        coEvery { recordSeen(capture(receipts)) } returns 1
+
+        val response = client.post("/webhooks/instagram") {
+            header("X-Hub-Signature-256", sign(readReceipt))
+            contentType(ContentType.Application.Json)
+            setBody(readReceipt)
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val seen = receipts.captured.single() // The account reading its own inbox is not a receipt.
+        assertEquals("igsid-990", seen.recipientId)
+        assertEquals("mid-14", seen.messageId)
+        assertEquals(Instant.fromEpochMilliseconds(1765829000000), seen.seenAt)
+        coVerify(exactly = 0) { queue(any()) }
+    }
+
+    @Test
+    fun `reads Messenger-style watermarks and Meta's test notifications`() {
+        val watermark = """{"object":"instagram","entry":[{"id":"1","time":1765829000,"messaging":[
+            {"sender":{"id":"igsid-7"},"recipient":{"id":"1"},"timestamp":1765829000000,"read":{"watermark":1765828000000}}]}]}"""
+        val test = """{"object":"instagram","entry":[{"id":"0","time":1765829000,"changes":[{"field":"messaging_seen",
+            "value":{"sender":{"id":"12334"},"recipient":{"id":"23245"},"timestamp":"1527459824","read":{"mid":"random_mid"}}}]}]}"""
+
+        val byWatermark = parseInstagramReadReceipts(Json.parseToJsonElement(watermark).jsonObject, now).single()
+        assertEquals(null, byWatermark.messageId)
+        assertEquals(Instant.fromEpochMilliseconds(1765828000000), byWatermark.upTo)
+        assertEquals(Instant.fromEpochMilliseconds(1765829000000), byWatermark.seenAt)
+
+        val sample = parseInstagramReadReceipts(Json.parseToJsonElement(test).jsonObject, now).single()
+        assertEquals("random_mid", sample.messageId)
+        assertEquals("12334", sample.recipientId)
+        assertEquals(emptyList(), parseInstagramComments(Json.parseToJsonElement(test).jsonObject, now))
     }
 
 }

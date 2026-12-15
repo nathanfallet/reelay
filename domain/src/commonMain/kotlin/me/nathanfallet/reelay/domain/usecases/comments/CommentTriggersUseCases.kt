@@ -2,6 +2,7 @@ package me.nathanfallet.reelay.domain.usecases.comments
 
 import me.nathanfallet.reelay.domain.models.comments.CommentTrigger
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
 import me.nathanfallet.reelay.domain.models.comments.TriggerDelivery
 
 /**
@@ -34,4 +35,7 @@ interface DeleteCommentTriggerUseCase {
 /** The DM journal: who got which post's message, and whether it went through. Newest first. */
 interface ListTriggerDeliveriesUseCase {
     suspend operator fun invoke(postId: Long? = null, limit: Int = 50, offset: Int = 0): List<TriggerDelivery>
+
+    /** The DMs of [postId] (every post when null): sent, failed, pending, and seen. */
+    suspend fun summary(postId: Long? = null): DeliverySummary
 }

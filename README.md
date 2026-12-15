@@ -250,14 +250,24 @@ With it, Meta calls reelay as soon as the comment is posted.
    **API setup with Unified login** (or **with Instagram login**) → **Configure webhooks**:
    - **Callback URL**: `https://<your host>/webhooks/instagram`
    - **Verify token**: the same string as in step 1.
-   - Select **Verify and save**, then subscribe to the **comments** field.
+   - Select **Verify and save**, then subscribe to the **comments** field, and to **messaging_seen**
+     for DM read receipts.
 3. Reconnect each Instagram account, or wait for the next import (every 6 hours): reelay then subscribes
-   the account to the app's webhooks itself. The logs say `comment webhooks on for @<account>`.
+   the account to the app's webhooks itself (`comments,messaging_seen`, or `comments` alone when Meta
+   refuses the messaging field). The logs say `comment webhooks on for @<account>`.
 
 Meta's requirements: the app must be **Live** (published), comment notifications need **Advanced
 Access** to `instagram_manage_comments` (App Review, and Business Verification), and the account must be
 public. Until then the webhook stays silent and polling answers the comments, as before. Meta retries a
 notification for up to 36 hours; a comment is answered once, whichever way it arrives.
+
+**DM read receipts.** With **messaging_seen**, the DM log shows when each person opened the DM sent by a
+comment trigger (`dmSeenAt`), and counts the post's DMs: sent, failed, pending and seen. A receipt names
+the last message read, so every DM sent to that person before it counts as seen. It needs Advanced Access
+to `instagram_manage_messages` (`instagram_business_manage_messages` with Instagram login), and the
+account's **Connected tools → Allow access to messages** switch on in the Instagram app, which private
+replies already require. DMs sent before this version have no message id stored, so they are matched by
+person only.
 
 ### YouTube
 
@@ -353,7 +363,8 @@ Tools:
 - **Comments**: `list_comments`, `poll_comments` (read a publication's comments now, and say why a
   read failed), `list_unanswered_comments`, `reply_to_comment`, `ignore_comment`
 - **Comment triggers**: `create_comment_trigger`, `list_comment_triggers`,
-  `set_comment_trigger_active`, `delete_comment_trigger`, `get_dm_log`
+  `set_comment_trigger_active`, `delete_comment_trigger`, `get_dm_log` (who opened each DM, and the
+  counts per post)
 - **Alerts and settings**: `list_alerts`, `acknowledge_alert`, `get_settings`
 
 ### REST API

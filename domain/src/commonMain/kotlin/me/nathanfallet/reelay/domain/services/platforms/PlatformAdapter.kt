@@ -5,6 +5,7 @@ import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
 import me.nathanfallet.reelay.domain.models.comments.RemoteComment
+import me.nathanfallet.reelay.domain.models.comments.SentMessage
 import me.nathanfallet.reelay.domain.models.media.MediaAsset
 import me.nathanfallet.reelay.domain.models.metrics.MetricValues
 import me.nathanfallet.reelay.domain.models.metrics.RetentionPoint
@@ -124,8 +125,8 @@ interface PlatformAdapter {
     suspend fun replyToComment(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String =
         throw PlatformException.Unsupported(platform, Capability.REPLY_TO_COMMENT)
 
-    /** Sends a private reply (a DM tied to the comment). Returns the message's remote id. */
-    suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String =
+    /** Sends a private reply (a DM tied to the comment). Returns the message's id and recipient. */
+    suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): SentMessage =
         throw PlatformException.Unsupported(platform, Capability.PRIVATE_REPLY)
 
 }

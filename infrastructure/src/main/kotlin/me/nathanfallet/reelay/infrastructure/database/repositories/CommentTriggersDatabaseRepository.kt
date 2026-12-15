@@ -3,6 +3,7 @@ package me.nathanfallet.reelay.infrastructure.database.repositories
 import me.nathanfallet.reelay.domain.models.comments.CommentTrigger
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
 import me.nathanfallet.reelay.domain.models.comments.DeliveryStatus
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
 import me.nathanfallet.reelay.domain.models.comments.TriggerDelivery
 import me.nathanfallet.reelay.domain.repositories.CommentTriggersRepository
 import me.nathanfallet.reelay.infrastructure.database.TransactionManager
@@ -94,6 +95,8 @@ class CommentTriggersDatabaseRepository(
         publicReplyStatus: DeliveryStatus?,
         publicReplyError: String?,
         updatedAt: Instant,
+        dmMessageId: String?,
+        dmRecipientId: String?,
     ) {
         transactionManager.suspendTransaction {
             TriggerDeliveries.update({ TriggerDeliveries.id eq id }) {
@@ -102,9 +105,40 @@ class CommentTriggersDatabaseRepository(
                 it[TriggerDeliveries.publicReplyStatus] = publicReplyStatus
                 it[TriggerDeliveries.publicReplyError] = publicReplyError
                 it[TriggerDeliveries.updatedAt] = updatedAt
+                it[TriggerDeliveries.dmMessageId] = dmMessageId
+                it[TriggerDeliveries.dmRecipientId] = dmRecipientId
             }
         }
     }
+
+    override suspend fun markDeliveriesSeen(recipientId: String, messageId: String?, upTo: Instant, seenAt: Instant): Int =
+        transactionManager.suspendTransaction {
+            val toPerson = ((TriggerDeliveries.dmRecipientId eq recipientId) or (TriggerDeliveries.recipientKey eq recipientId)) and
+                (TriggerDeliveries.createdAt lessEq upTo)
+            val which = if (messageId == null) toPerson else (TriggerDeliveries.dmMessageId eq messageId) or toPerson
+            TriggerDeliveries.update({
+                (TriggerDeliveries.dmStatus eq DeliveryStatus.SENT) and TriggerDeliveries.dmSeenAt.isNull() and which
+            }) { it[dmSeenAt] = seenAt }
+        }
+
+    override suspend fun summarizeDeliveries(postId: Long?): DeliverySummary =
+        transactionManager.suspendTransaction {
+            val scope = if (postId == null) Op.TRUE else TriggerDeliveries.postId eq postId
+            val count = TriggerDeliveries.id.count()
+            val byStatus = TriggerDeliveries.select(TriggerDeliveries.dmStatus, count)
+                .where { scope }
+                .groupBy(TriggerDeliveries.dmStatus)
+                .associate { it[TriggerDeliveries.dmStatus] to it[count].toInt() }
+            val seen = TriggerDeliveries.selectAll()
+                .where { scope and (TriggerDeliveries.dmStatus eq DeliveryStatus.SENT) and TriggerDeliveries.dmSeenAt.isNotNull() }
+                .count().toInt()
+            DeliverySummary(
+                sent = byStatus[DeliveryStatus.SENT] ?: 0,
+                failed = byStatus[DeliveryStatus.FAILED] ?: 0,
+                pending = byStatus[DeliveryStatus.PENDING] ?: 0,
+                seen = seen,
+            )
+        }
 
     override suspend fun listDeliveries(postId: Long?, limit: Int, offset: Int): List<TriggerDelivery> =
         transactionManager.suspendTransaction {

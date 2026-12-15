@@ -118,6 +118,8 @@ data class DeliveryView(
     val publicReplyStatus: String?,
     val publicReplyError: String?,
     val time: String,
+    /** When the person opened the DM, from Instagram's read receipt. */
+    val seen: String? = null,
 )
 
 data class ReplyView(val kind: String, val text: String, val status: String, val statusClass: String, val error: String?, val time: String)
@@ -155,6 +157,8 @@ data class PostDetailView(
     val snapshots: List<SnapshotRowView>,
     val triggers: List<TriggerView>,
     val deliveries: List<DeliveryView>,
+    /** "3 sent · 2 seen · 1 failed", for the DM log's header. */
+    val deliverySummary: String? = null,
     val comments: List<CommentView>,
     val accounts: List<AccountOptionView>,
     val canCancel: Boolean,

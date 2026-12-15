@@ -5,6 +5,7 @@ import me.nathanfallet.reelay.api.responses.posts.DeliveriesResponse
 import me.nathanfallet.reelay.api.responses.posts.TriggersResponse
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
 import me.nathanfallet.reelay.presentation.mappers.posts.toDeliveryResponse
+import me.nathanfallet.reelay.presentation.mappers.posts.toResponse
 import me.nathanfallet.reelay.presentation.mappers.posts.toTriggerResponse
 import me.nathanfallet.reelay.presentation.routes.posts.PostsRoutesDependencies
 import me.nathanfallet.reelay.presentation.tools.*
@@ -61,7 +62,9 @@ fun Server.triggersTools(dependencies: PostsRoutesDependencies) = with(dependenc
     tool(
         name = "get_dm_log",
         description = "The DM log: every private message sent (or that failed) by comment triggers, newest first, " +
-                "with the person, the comment, the status and the error if any. For one post or all.",
+                "with the person, the comment, the status, the error if any, and dmSeenAt once the person opened it " +
+                "(Instagram read receipt, needs the messaging_seen webhook). For one post or all, with a summary: " +
+                "DMs sent, failed, pending and seen.",
         inputSchema = schema {
             integerProperty("postId", "Only this post.")
             integerProperty("limit", "How many (default 50).")
@@ -69,6 +72,7 @@ fun Server.triggersTools(dependencies: PostsRoutesDependencies) = with(dependenc
         },
     ) { request ->
         val deliveries = listTriggerDeliveriesUseCase(request.long("postId"), request.int("limit") ?: 50, request.int("offset") ?: 0)
-        toolJson(DeliveriesResponse(deliveries.map { it.toDeliveryResponse() }))
+        val summary = listTriggerDeliveriesUseCase.summary(request.long("postId"))
+        toolJson(DeliveriesResponse(deliveries.map { it.toDeliveryResponse() }, summary.toResponse()))
     }
 }

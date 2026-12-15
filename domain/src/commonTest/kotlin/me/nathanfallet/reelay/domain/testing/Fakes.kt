@@ -365,6 +365,8 @@ class FakePlatformAdapter(
     var metrics: (Publication) -> MetricValues = { MetricValues(views = 100) }
     var comments: (Publication) -> List<RemoteComment> = { emptyList() }
     var privateReply: (String, String) -> String = { commentId, _ -> "dm-$commentId" }
+    /** The recipient a private reply reports (Instagram's `recipient_id`), by comment id. */
+    var privateReplyRecipient: (String) -> String? = { null }
     var publicReply: (String, String) -> String = { commentId, _ -> "reply-$commentId" }
     val privateReplies = mutableListOf<Pair<String, String>>()
     val publicReplies = mutableListOf<Pair<String, String>>()
@@ -393,9 +395,9 @@ class FakePlatformAdapter(
         return publicReply(commentRemoteId, text)
     }
 
-    override suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String {
+    override suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): SentMessage {
         privateReplies += commentRemoteId to text
-        return privateReply(commentRemoteId, text)
+        return SentMessage(privateReply(commentRemoteId, text), privateReplyRecipient(commentRemoteId))
     }
 
     override suspend fun resolveManualPublication(account: Account, tokens: AccountTokens, reference: String) = resolved(reference)
@@ -522,11 +524,34 @@ class FakeCommentTriggersRepository(private val clock: Clock) : CommentTriggersR
 
     override suspend fun updateDelivery(
         id: Long, dmStatus: DeliveryStatus, dmError: String?, publicReplyStatus: DeliveryStatus?, publicReplyError: String?, updatedAt: Instant,
+        dmMessageId: String?, dmRecipientId: String?,
     ) {
         deliveries.replaceAll {
             if (it.id == id) it.copy(dmStatus = dmStatus, dmError = dmError, publicReplyStatus = publicReplyStatus,
-                publicReplyError = publicReplyError, updatedAt = updatedAt) else it
+                publicReplyError = publicReplyError, updatedAt = updatedAt, dmMessageId = dmMessageId, dmRecipientId = dmRecipientId) else it
         }
+    }
+
+    override suspend fun markDeliveriesSeen(recipientId: String, messageId: String?, upTo: Instant, seenAt: Instant): Int {
+        var marked = 0
+        deliveries.replaceAll {
+            val match = it.dmStatus == DeliveryStatus.SENT && it.dmSeenAt == null && (
+                (messageId != null && it.dmMessageId == messageId) ||
+                    ((it.dmRecipientId == recipientId || it.recipientKey == recipientId) && it.createdAt <= upTo)
+                )
+            if (match) it.copy(dmSeenAt = seenAt).also { marked++ } else it
+        }
+        return marked
+    }
+
+    override suspend fun summarizeDeliveries(postId: Long?): DeliverySummary {
+        val scoped = deliveries.filter { postId == null || it.postId == postId }
+        return DeliverySummary(
+            sent = scoped.count { it.dmStatus == DeliveryStatus.SENT },
+            failed = scoped.count { it.dmStatus == DeliveryStatus.FAILED },
+            pending = scoped.count { it.dmStatus == DeliveryStatus.PENDING },
+            seen = scoped.count { it.dmStatus == DeliveryStatus.SENT && it.dmSeenAt != null },
+        )
     }
 
     override suspend fun listDeliveries(postId: Long?, limit: Int, offset: Int) =

@@ -6,6 +6,8 @@ import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
 import me.nathanfallet.reelay.domain.models.comments.CommentReplyState
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
+import me.nathanfallet.reelay.domain.models.comments.DeliveryStatus
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
 import me.nathanfallet.reelay.domain.models.comments.RemoteComment
 import me.nathanfallet.reelay.domain.models.media.MediaAssetPayload
 import me.nathanfallet.reelay.domain.models.media.MediaKind
@@ -136,6 +138,43 @@ abstract class DomainRepositoriesContract(private val transactionManager: Transa
         assertNotNull(first)
         assertNull(second)
         assertEquals(1, triggers.listDeliveries(post.id, 10, 0).size)
+    }
+
+    @Test
+    fun `a read receipt marks the DMs sent to that person, and the summary counts them`() = runTest {
+        val account = account()
+        val post = posts.create(PostPayload(caption = "x", mediaIds = listOf(asset("h").id)))
+        val publication = publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.PUBLISHED, t0)
+        val stored = comments.insertNew(
+            publication.id, account.id,
+            listOf(RemoteComment("c1", null, "u1", "ana", "sauce", t0, null), RemoteComment("c2", null, "u2", "bob", "sauce", t0, null),
+                RemoteComment("c3", null, "u3", "cam", "sauce", t0, null)),
+            t0,
+        ) { CommentReplyState.UNANSWERED }.associateBy { it.remoteId }
+        val trigger = triggers.create(CommentTriggerPayload(post.id, "sauce", "Here it is"))
+        fun reserve(remoteId: String, person: String) = suspend {
+            triggers.reserveDelivery(trigger.id, post.id, publication.id, stored.getValue(remoteId).id, person, null, false, t0)!!
+        }
+        val ana = reserve("c1", "u1")()
+        val bob = reserve("c2", "u2")()
+        val cam = reserve("c3", "u3")()
+        triggers.updateDelivery(ana.id, DeliveryStatus.SENT, null, null, null, t0, dmMessageId = "mid-1", dmRecipientId = "igsid-1")
+        triggers.updateDelivery(bob.id, DeliveryStatus.SENT, null, null, null, t0, dmMessageId = "mid-2", dmRecipientId = "igsid-2")
+        triggers.updateDelivery(cam.id, DeliveryStatus.FAILED, "outside the window", null, null, t0)
+
+        val seenAt = t0 + 3.minutes
+        assertEquals(1, triggers.markDeliveriesSeen("igsid-1", "mid-1", seenAt, seenAt))
+        assertEquals(1, triggers.markDeliveriesSeen("igsid-2", "mid-later", seenAt, seenAt), "by person, up to the receipt")
+        assertEquals(0, triggers.markDeliveriesSeen("igsid-1", "mid-1", seenAt + 1.minutes, seenAt + 1.minutes), "already seen")
+        assertEquals(0, triggers.markDeliveriesSeen("u3", null, seenAt, seenAt), "a failed DM is never seen")
+
+        val log = triggers.listDeliveries(post.id, 10, 0).associateBy { it.id }
+        assertEquals(seenAt, log.getValue(ana.id).dmSeenAt)
+        assertEquals("igsid-1", log.getValue(ana.id).dmRecipientId)
+        assertEquals("mid-2", log.getValue(bob.id).dmMessageId)
+        assertNull(log.getValue(cam.id).dmSeenAt)
+        assertEquals(DeliverySummary(sent = 2, failed = 1, pending = 0, seen = 2), triggers.summarizeDeliveries(post.id))
+        assertEquals(DeliverySummary(sent = 2, failed = 1, pending = 0, seen = 2), triggers.summarizeDeliveries(null))
     }
 
     @Test

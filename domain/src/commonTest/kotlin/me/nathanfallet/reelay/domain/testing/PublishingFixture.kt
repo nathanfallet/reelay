@@ -61,6 +61,8 @@ class PublishingFixture(
         publications, sessions, CommentIngestor(comments, replies, triggers, responder, clock),
     )
     val queueCommentNotifications = QueueCommentNotificationsUseCaseImpl(jobs)
+    val recordDmSeen = RecordDmSeenUseCaseImpl(triggers)
+    val listDeliveries = ListTriggerDeliveriesUseCaseImpl(triggers)
     val dispatchCommentPolls = DispatchDueCommentPollsUseCaseImpl(publications, jobs, clock)
     val replyToComment = ReplyToCommentUseCaseImpl(comments, replies, sessions, responder, clock)
     val setIgnored = SetCommentIgnoredUseCaseImpl(comments, clock)

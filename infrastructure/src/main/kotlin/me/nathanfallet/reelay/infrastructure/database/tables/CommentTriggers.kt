@@ -44,10 +44,15 @@ object TriggerDeliveries : LongIdTable() {
     val publicReplyError = text("public_reply_error").nullable()
     val createdAt = timestamp("created_at")
     val updatedAt = timestamp("updated_at")
+    val dmMessageId = varchar("dm_message_id", 255).nullable()
+    val dmRecipientId = varchar("dm_recipient_id", 255).nullable()
+    val dmSeenAt = timestamp("dm_seen_at").nullable()
 
     init {
         uniqueIndex(postId, recipientKey)
         index(false, createdAt)
+        index(false, dmMessageId)
+        index(false, dmRecipientId)
     }
 
     fun toTriggerDelivery(row: ResultRow) = TriggerDelivery(
@@ -64,6 +69,9 @@ object TriggerDeliveries : LongIdTable() {
         publicReplyError = row[publicReplyError],
         createdAt = row[createdAt],
         updatedAt = row[updatedAt],
+        dmMessageId = row[dmMessageId],
+        dmRecipientId = row[dmRecipientId],
+        dmSeenAt = row[dmSeenAt],
     )
 
 }

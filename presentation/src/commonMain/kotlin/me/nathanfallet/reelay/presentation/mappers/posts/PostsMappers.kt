@@ -1,9 +1,11 @@
 package me.nathanfallet.reelay.presentation.mappers.posts
 
 import me.nathanfallet.reelay.api.responses.posts.DeliveryResponse
+import me.nathanfallet.reelay.api.responses.posts.DeliverySummaryResponse
 import me.nathanfallet.reelay.api.responses.posts.PostResponse
 import me.nathanfallet.reelay.api.responses.posts.TriggerResponse
 import me.nathanfallet.reelay.domain.models.comments.CommentTrigger
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
 import me.nathanfallet.reelay.domain.models.comments.TriggerDelivery
 import me.nathanfallet.reelay.domain.models.posts.PostDetail
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationResponse
@@ -40,4 +42,8 @@ fun TriggerDelivery.toDeliveryResponse() = DeliveryResponse(
     publicReplyStatus = publicReplyStatus?.name,
     publicReplyError = publicReplyError,
     createdAt = createdAt,
+    dmSeenAt = dmSeenAt,
+    dmMessageId = dmMessageId,
 )
+
+fun DeliverySummary.toResponse() = DeliverySummaryResponse(sent, failed, pending, seen)

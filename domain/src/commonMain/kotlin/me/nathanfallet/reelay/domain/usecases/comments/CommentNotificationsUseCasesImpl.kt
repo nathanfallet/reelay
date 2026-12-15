@@ -1,9 +1,11 @@
 package me.nathanfallet.reelay.domain.usecases.comments
 
 import me.nathanfallet.reelay.domain.models.comments.CommentNotification
+import me.nathanfallet.reelay.domain.models.comments.DmSeen
 import me.nathanfallet.reelay.domain.models.platforms.Capability
 import me.nathanfallet.reelay.domain.models.platforms.PlatformException
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
+import me.nathanfallet.reelay.domain.repositories.CommentTriggersRepository
 import me.nathanfallet.reelay.domain.repositories.PublicationsRepository
 import me.nathanfallet.reelay.domain.services.JobQueue
 import me.nathanfallet.reelay.domain.services.platforms.PlatformSessions
@@ -37,6 +39,16 @@ class ReceiveCommentNotificationUseCaseImpl(
         }
         ingestor.ingest(publication, session, listOf(notification.comment))
         return true
+    }
+
+}
+
+class RecordDmSeenUseCaseImpl(
+    private val commentTriggersRepository: CommentTriggersRepository,
+) : RecordDmSeenUseCase {
+
+    override suspend fun invoke(receipts: List<DmSeen>): Int = receipts.sumOf {
+        commentTriggersRepository.markDeliveriesSeen(it.recipientId, it.messageId, it.upTo, it.seenAt)
     }
 
 }

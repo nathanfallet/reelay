@@ -10,6 +10,9 @@ import me.nathanfallet.reelay.api.requests.posts.PostRequest
 import me.nathanfallet.reelay.api.requests.posts.TriggerRequest
 import me.nathanfallet.reelay.domain.models.accounts.CadenceRule
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
+import me.nathanfallet.reelay.domain.models.comments.DeliveryStatus
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
+import me.nathanfallet.reelay.domain.models.comments.TriggerDelivery
 import me.nathanfallet.reelay.domain.models.posts.PostLockedException
 import me.nathanfallet.reelay.domain.models.posts.PostOptions
 import me.nathanfallet.reelay.domain.models.posts.PostPayload
@@ -48,6 +51,23 @@ class PostsRoutesTest {
                 createTrigger, listTriggers, setTriggerActive, deleteTrigger, listDeliveries,
             )
         )
+    }
+
+    @Test
+    fun `the DM log says who opened the DM, with the post's counts`() = testApplication {
+        val delivery = TriggerDelivery(
+            1, 2, 10, 20, 30, "igsid-1", "ana", DeliveryStatus.SENT, null, null, null, Fixtures.now, Fixtures.now,
+            dmMessageId = "mid-1", dmRecipientId = "igsid-1", dmSeenAt = Fixtures.now + 1.hours,
+        )
+        coEvery { listDeliveries(10, 50, 0) } returns listOf(delivery)
+        coEvery { listDeliveries.summary(10) } returns DeliverySummary(sent = 1, failed = 2, pending = 0, seen = 1)
+
+        val log = client().posts.dmLog(10)
+
+        assertEquals(Fixtures.now + 1.hours, log.deliveries.single().dmSeenAt)
+        assertEquals("mid-1", log.deliveries.single().dmMessageId)
+        assertEquals(1, log.summary?.seen)
+        assertEquals(2, log.summary?.failed)
     }
 
     @Test

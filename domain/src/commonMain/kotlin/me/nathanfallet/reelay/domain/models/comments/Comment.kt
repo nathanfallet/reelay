@@ -1,6 +1,7 @@
 package me.nathanfallet.reelay.domain.models.comments
 
 import kotlinx.serialization.Serializable
+import me.nathanfallet.reelay.domain.models.platforms.Platform
 import kotlin.time.Instant
 
 /**
@@ -88,8 +89,26 @@ data class CommentDetail(
  */
 @Serializable
 data class CommentNotification(
-    val platform: me.nathanfallet.reelay.domain.models.platforms.Platform,
+    val platform: Platform,
     val accountRemoteId: String?,
     val mediaRemoteId: String,
     val comment: RemoteComment,
+)
+
+/** A DM the platform accepted: its id, and the person it went to when the platform says so. */
+data class SentMessage(val messageId: String, val recipientId: String? = null)
+
+/**
+ * A read receipt: [recipientId] (the person reelay wrote to) opened the conversation with the
+ * account [accountRemoteId] at [seenAt]. [messageId] is the last message read, when the platform
+ * names it; every message sent to that person up to [upTo] counts as read.
+ */
+@Serializable
+data class DmSeen(
+    val platform: Platform,
+    val accountRemoteId: String?,
+    val recipientId: String,
+    val messageId: String?,
+    val upTo: Instant,
+    val seenAt: Instant,
 )

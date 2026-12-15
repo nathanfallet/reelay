@@ -207,7 +207,15 @@ fun Route.postsWebRoutes(dependencies: DashboardWebRoutesDependencies) = with(de
                                 publicReplyStatus = it.publicReplyStatus?.let { s -> words(s.name) },
                                 publicReplyError = it.publicReplyError,
                                 time = format.time(it.createdAt),
+                                seen = it.dmSeenAt?.let { at -> format.time(at) },
                             )
+                        },
+                        deliverySummary = posts.listTriggerDeliveriesUseCase.summary(post.id).let {
+                            listOfNotNull(
+                                "${it.sent} sent", "${it.seen} seen",
+                                it.failed.takeIf { n -> n > 0 }?.let { n -> "$n failed" },
+                                it.pending.takeIf { n -> n > 0 }?.let { n -> "$n pending" },
+                            ).joinToString(" · ")
                         },
                         comments = commentList.map { it.toView(format, byId, postIds, mapOf(post.id to label)) },
                         accounts = accountList.map { AccountOptionView(it.id, "@${it.username} · ${it.platform.label}", false) },

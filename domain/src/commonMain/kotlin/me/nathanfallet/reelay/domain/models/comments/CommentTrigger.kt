@@ -48,6 +48,22 @@ data class TriggerDelivery(
     val publicReplyError: String?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** The DM's id on the platform (Instagram's `message_id`, the `mid` of its read receipts). */
+    val dmMessageId: String? = null,
+    /** Who the platform says received the DM (Instagram's `recipient_id`, the person's scoped id). */
+    val dmRecipientId: String? = null,
+    /** When the person opened the DM, from the platform's read receipt; null while unknown. */
+    val dmSeenAt: Instant? = null,
+)
+
+/** The DMs of a post (or of every post), by outcome. */
+@Serializable
+data class DeliverySummary(
+    val sent: Int,
+    val failed: Int,
+    val pending: Int,
+    /** Sent and opened (read receipt received). */
+    val seen: Int,
 )
 
 /**

@@ -21,6 +21,7 @@ import me.nathanfallet.reelay.domain.usecases.publications.RegisterManualPublica
 import me.nathanfallet.reelay.presentation.extensions.postAction
 import me.nathanfallet.reelay.presentation.extensions.toPayload
 import me.nathanfallet.reelay.presentation.mappers.posts.toDeliveryResponse
+import me.nathanfallet.reelay.presentation.mappers.posts.toResponse
 import me.nathanfallet.reelay.presentation.mappers.posts.toPostResponse
 import me.nathanfallet.reelay.presentation.mappers.posts.toTriggerResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationResponse
@@ -91,6 +92,11 @@ fun Route.postsRoutes(dependencies: PostsRoutesDependencies) = with(dependencies
         else call.respond(HttpStatusCode.NotFound, "Trigger ${params.id} not found")
     }
     get<DmLogApi> { params ->
-        call.respond(DeliveriesResponse(listTriggerDeliveriesUseCase(params.postId, params.limit, params.offset).map { it.toDeliveryResponse() }))
+        call.respond(
+            DeliveriesResponse(
+                listTriggerDeliveriesUseCase(params.postId, params.limit, params.offset).map { it.toDeliveryResponse() },
+                listTriggerDeliveriesUseCase.summary(params.postId).toResponse(),
+            )
+        )
     }
 }

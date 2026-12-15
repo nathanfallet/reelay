@@ -11,6 +11,7 @@ import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
 import me.nathanfallet.reelay.domain.models.comments.RemoteComment
+import me.nathanfallet.reelay.domain.models.comments.SentMessage
 import me.nathanfallet.reelay.domain.models.media.MediaAsset
 import me.nathanfallet.reelay.domain.models.media.MediaKind
 import me.nathanfallet.reelay.domain.models.metrics.MetricValues
@@ -444,11 +445,19 @@ class InstagramAdapter(
      */
     override suspend fun subscribeToCommentNotifications(account: Account, tokens: AccountTokens): Boolean {
         val s = session(account, tokens)
+        suspend fun subscribe(fields: String) =
+            s.post("${s.owner}/subscribed_apps", mapOf("subscribed_fields" to fields)).bool("success") == true
         val subscribed = try {
-            s.post("${s.owner}/subscribed_apps", mapOf("subscribed_fields" to "comments")).bool("success") == true
+            subscribe(WEBHOOK_FIELDS)
         } catch (e: PlatformException) {
-            logger.warn("[instagram] comment webhooks refused for @{}: {}", account.username, e.message)
-            return false
+            // Read receipts need messaging permissions the app may not have: comments alone still help.
+            logger.warn("[instagram] webhooks ({}) refused for @{}: {}", WEBHOOK_FIELDS, account.username, e.message)
+            try {
+                subscribe("comments")
+            } catch (e: PlatformException) {
+                logger.warn("[instagram] comment webhooks refused for @{}: {}", account.username, e.message)
+                return false
+            }
         }
         if (subscribed) logger.info("[instagram] comment webhooks on for @{}", account.username)
         else logger.warn("[instagram] Meta did not confirm the comment webhooks for @{}", account.username)
@@ -562,17 +571,23 @@ class InstagramAdapter(
             ?: throw PlatformException.Transient("Instagram did not return the reply id.")
 
     /** A private reply: one DM to the commenter, within 7 days of the comment. */
-    override suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String {
+    override suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): SentMessage {
         val body = buildJsonObject {
             putJsonObject("recipient") { put("comment_id", commentRemoteId) }
             putJsonObject("message") { put("text", text) }
         }
         val s = session(account, tokens)
-        return s.postJson("${s.owner}/messages", body).string("message_id")
+        val answer = s.postJson("${s.owner}/messages", body)
+        val messageId = answer.string("message_id")
             ?: throw PlatformException.Transient("Instagram did not return the message id.")
+        // The recipient is the person's Instagram-scoped id: read receipts name the person by it.
+        return SentMessage(messageId, answer.string("recipient_id"))
     }
 
     companion object {
+
+        /** The webhook fields an account is subscribed to: new comments, and DM read receipts. */
+        const val WEBHOOK_FIELDS = "comments,messaging_seen"
 
         /** [AccountTokens.kind] of a Unified login token. */
         const val UNIFIED = "unified"

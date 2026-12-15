@@ -2,6 +2,7 @@ package me.nathanfallet.reelay.domain.usecases.comments
 
 import me.nathanfallet.reelay.domain.models.comments.CommentTrigger
 import me.nathanfallet.reelay.domain.models.comments.CommentTriggerPayload
+import me.nathanfallet.reelay.domain.models.comments.DeliverySummary
 import me.nathanfallet.reelay.domain.models.comments.TriggerDelivery
 import me.nathanfallet.reelay.domain.models.platforms.Capability
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
@@ -67,4 +68,6 @@ class ListTriggerDeliveriesUseCaseImpl(
 ) : ListTriggerDeliveriesUseCase {
     override suspend fun invoke(postId: Long?, limit: Int, offset: Int): List<TriggerDelivery> =
         commentTriggersRepository.listDeliveries(postId, limit, offset)
+
+    override suspend fun summary(postId: Long?): DeliverySummary = commentTriggersRepository.summarizeDeliveries(postId)
 }

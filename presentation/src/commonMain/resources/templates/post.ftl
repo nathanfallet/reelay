@@ -143,7 +143,7 @@
 
             <#if (view.deliveries?size > 0)>
                 <div class="card">
-                    <div class="card-head">DM log</div>
+                    <div class="card-head">DM log<#if view.deliverySummary??> <span class="muted">· ${view.deliverySummary}</span></#if></div>
                     <table class="kw-table">
                         <tbody>
                         <#list view.deliveries as d>
@@ -151,6 +151,7 @@
                                 <td>${d.recipient}<div class="muted">${d.time}</div></td>
                                 <td>
                                     <span class="pill ${d.dmClass}">DM ${d.dmStatus}</span>
+                                    <#if d.seen??><span class="pill">seen ${d.seen}</span></#if>
                                     <#if d.publicReplyStatus??><span class="pill">reply ${d.publicReplyStatus}</span></#if>
                                     <#if d.dmError??><div class="err">${d.dmError}</div></#if>
                                     <#if d.publicReplyError??><div class="err">${d.publicReplyError}</div></#if>
