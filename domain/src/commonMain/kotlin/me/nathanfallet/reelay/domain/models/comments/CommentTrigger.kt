@@ -4,9 +4,10 @@ import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
 /**
- * A comment-to-DM rule on a post: when a comment contains [keyword] (case- and accent-insensitive,
- * whole word), send [dmMessage] as a private reply, and optionally answer publicly with [publicReply]
- * (e.g. "Sent you a DM!"). Each person gets it **once per post**, whatever they comment afterwards.
+ * A comment-to-DM rule on a post: when a comment contains [keyword] anywhere (see [matches]: case- and
+ * accent-insensitive, whole words, singular or plural), send [dmMessage] as a private reply, and
+ * optionally answer publicly with [publicReply] (e.g. "Sent you a DM!"). Each person gets it **once per
+ * post**, whatever they comment afterwards.
  */
 @Serializable
 data class CommentTrigger(
@@ -50,22 +51,25 @@ data class TriggerDelivery(
 )
 
 /**
- * Whether [text] contains the trigger's keyword: case-insensitive, as a whole word or phrase
- * ("link" matches "Link please!" but not "unlinked").
+ * Whether [text] contains the trigger's keyword, anywhere in the comment:
+ * - case- and accent-insensitive: "SAUCE", "Sauce" and "sâuce" match "sauce", "creme brulee" matches
+ *   "Crème Brûlée";
+ * - a final "s" or "x" is optional on both sides: "SAUCE" matches "sauces", "HARICOTS" matches "haricot";
+ * - whole words only: "link" matches "Link please!" but not "unlinked";
+ * - spaces, line breaks, punctuation, emojis and "#" around or between the words do not matter:
+ *   "#sauce🔥", "sauce !!!" and "free\nguide" (for "free guide") all match.
+ *
+ * A keyword with no letter or digit at all (an emoji such as "🔥") is looked up as is, anywhere in the
+ * comment. Otherwise its own punctuation is ignored ("#sauce" is the word "sauce").
  */
 fun CommentTrigger.matches(text: String): Boolean {
-    val needle = keyword.trim().lowercase()
-    if (needle.isEmpty()) return false
-    val haystack = text.lowercase()
-    var start = haystack.indexOf(needle)
-    while (start >= 0) {
-        val end = start + needle.length
-        val before = haystack.getOrNull(start - 1)
-        val after = haystack.getOrNull(end)
-        val boundedBefore = before == null || !before.isLetterOrDigit() || !needle.first().isLetterOrDigit()
-        val boundedAfter = after == null || !after.isLetterOrDigit() || !needle.last().isLetterOrDigit()
-        if (boundedBefore && boundedAfter) return true
-        start = haystack.indexOf(needle, start + 1)
+    val needle = KeywordText.words(keyword)
+    if (needle.isEmpty()) {
+        val symbol = keyword.filterNot { it.isWhitespace() }
+        return symbol.isNotEmpty() && text.filterNot { it.isWhitespace() }.contains(symbol)
     }
-    return false
+    val haystack = KeywordText.words(text)
+    return (0..haystack.size - needle.size).any { start ->
+        needle.indices.all { KeywordText.sameWord(haystack[start + it], needle[it]) }
+    }
 }

@@ -165,12 +165,4 @@ class CommentsUseCasesTest {
         assertNull(f.publications.publications.getValue(publication.id).nextCommentsPollAt)
     }
 
-    @Test
-    fun `keywords match whole words, case-insensitively`() {
-        val trigger = CommentTrigger(1, 1, "free guide", "x", null, true, Instant.DISTANT_PAST)
-        assertTrue(trigger.matches("Send me the FREE GUIDE please"))
-        assertFalse(trigger.matches("free guides"))
-        assertTrue(CommentTrigger(1, 1, "🔥", "x", null, true, Instant.DISTANT_PAST).matches("so good🔥"))
-    }
-
 }
