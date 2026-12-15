@@ -422,6 +422,27 @@ class InstagramAdapterTest {
         assertEquals("graph.instagram.com", calls.single().host)
     }
 
+    @Test
+    fun `comment webhooks are switched on for the account, on the host of its login`() = runTest {
+        on(HttpMethod.Post, "/v27.0/1784/subscribed_apps") { json("""{"success":true}""") }
+        on(HttpMethod.Post, "/v27.0/me/subscribed_apps") { json("""{"success":true}""") }
+
+        assertTrue(unified.subscribeToCommentNotifications(account, unifiedTokens))
+        assertTrue(adapter.subscribeToCommentNotifications(account, tokens))
+
+        assertEquals(listOf("graph.facebook.com", "graph.instagram.com"), calls.map { it.host })
+        assertTrue(calls.all { "subscribed_fields=comments" in it.body || it.query["subscribed_fields"] == "comments" })
+    }
+
+    @Test
+    fun `a refused webhook subscription is reported, never thrown`() = runTest {
+        on(HttpMethod.Post, "/v27.0/me/subscribed_apps") {
+            json("""{"error":{"message":"(#10) Application does not have permission for this action","code":10}}""", HttpStatusCode.BadRequest)
+        }
+
+        assertFalse(adapter.subscribeToCommentNotifications(account, tokens))
+    }
+
 
     @Test
     fun `listPublished pages through every media until the last import`() = runTest {

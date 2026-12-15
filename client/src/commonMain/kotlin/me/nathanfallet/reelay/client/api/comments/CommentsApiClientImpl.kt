@@ -10,6 +10,7 @@ import me.nathanfallet.reelay.api.requests.comments.ReplyToCommentRequest
 import me.nathanfallet.reelay.api.resources.comments.CommentsApi
 import me.nathanfallet.reelay.api.responses.comments.CommentReplyResponse
 import me.nathanfallet.reelay.api.responses.comments.CommentResponse
+import me.nathanfallet.reelay.api.responses.comments.CommentsPollResponse
 import me.nathanfallet.reelay.api.responses.comments.CommentsResponse
 
 /** [CommentsApiClient] backed by the shared Ktor [HttpClient]. */
@@ -33,5 +34,8 @@ class CommentsApiClientImpl(
             setBody(IgnoreCommentRequest(ignored))
         }
         .body()
+
+    override suspend fun poll(publicationId: Long): CommentsPollResponse =
+        client.post(CommentsApi.Poll(CommentsApi(publicationId = publicationId))).body()
 
 }

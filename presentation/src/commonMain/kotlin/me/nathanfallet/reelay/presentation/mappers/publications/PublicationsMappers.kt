@@ -28,6 +28,9 @@ fun Publication.toPublicationResponse() = PublicationResponse(
     attempts = attempts,
     snapshotCount = snapshotCount,
     nextSnapshotAt = nextSnapshotAt,
+    nextCommentsPollAt = nextCommentsPollAt,
+    commentsPolledAt = commentsPolledAt,
+    commentsError = commentsError,
 )
 
 fun MetricValues.toMetricValuesResponse() = MetricValuesResponse(

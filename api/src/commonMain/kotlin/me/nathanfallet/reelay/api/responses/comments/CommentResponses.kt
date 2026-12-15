@@ -37,3 +37,11 @@ data class CommentResponse(
 
 @Serializable
 data class CommentsResponse(val comments: List<CommentResponse>)
+
+/** What a read of a publication's comments found: the comments seen for the first time, or why it failed. */
+@Serializable
+data class CommentsPollResponse(
+    val publicationId: Long,
+    val newComments: Int,
+    val error: String? = null,
+)

@@ -10,7 +10,9 @@ import kotlin.time.Instant
  *
  * [progress] is the adapter's own resume point (an Instagram container id, a TikTok publish id…),
  * so a publish that waits for the platform's processing resumes instead of starting over.
- * [nextSnapshotAt] / [nextCommentsPollAt] drive the background metric snapshots and comment polling.
+ * [nextSnapshotAt] / [nextCommentsPollAt] drive the background metric snapshots and comment polling;
+ * [commentsPolledAt] is the last successful read of the comments, [commentsError] why the latest one
+ * failed (null once one succeeds).
  */
 @Serializable
 data class Publication(
@@ -33,6 +35,8 @@ data class Publication(
     val nextCommentsPollAt: Instant?,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val commentsPolledAt: Instant? = null,
+    val commentsError: String? = null,
 )
 
 /** How a publication reaches the platform: kept to compare reach by method. */

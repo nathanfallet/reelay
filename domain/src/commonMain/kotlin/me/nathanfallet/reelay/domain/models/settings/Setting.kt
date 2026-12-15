@@ -44,6 +44,12 @@ enum class Setting(
         "The configuration created under API setup with Unified login > Configure your app. Set it to " +
                 "connect accounts with Unified login; leave it empty for Instagram login (older apps).",
     ),
+    INSTAGRAM_WEBHOOK_VERIFY_TOKEN(
+        "instagram.webhookVerifyToken", SettingGroup.INSTAGRAM, "Webhook verify token",
+        "Optional, for comments answered within seconds instead of at the next read: any random string, " +
+                "typed again as the Verify token where the Meta app's webhook is configured, with " +
+                "<public base URL>/webhooks/instagram as the callback URL and the comments field.", secret = true,
+    ),
     INSTAGRAM_API_VERSION(
         "instagram.apiVersion", SettingGroup.INSTAGRAM, "Graph API version",
         "The Graph API version to call (graph.facebook.com with Unified login, graph.instagram.com with " +

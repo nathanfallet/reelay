@@ -82,6 +82,9 @@ val domainModule: Module = module {
     single { CommentResponder(get(), get()) }
     single<PollCommentsUseCase> { PollCommentsUseCaseImpl(get(), get(), get(), get(), get(), get(), get(), get()) }
     single<DispatchDueCommentPollsUseCase> { DispatchDueCommentPollsUseCaseImpl(get(), get()) }
+    single { CommentIngestor(get(), get(), get(), get()) }
+    single<QueueCommentNotificationsUseCase> { QueueCommentNotificationsUseCaseImpl(get()) }
+    single<ReceiveCommentNotificationUseCase> { ReceiveCommentNotificationUseCaseImpl(get(), get(), get()) }
     single<ListCommentsUseCase> { ListCommentsUseCaseImpl(get(), get()) }
     single<ReplyToCommentUseCase> { ReplyToCommentUseCaseImpl(get(), get(), get(), get()) }
     single<SetCommentIgnoredUseCase> { SetCommentIgnoredUseCaseImpl(get()) }

@@ -271,6 +271,18 @@ class FakePublicationsRepository(private val clock: Clock) : PublicationsReposit
     override suspend fun setNextCommentsPoll(id: Long, at: Instant?) {
         publications[id] = publications.getValue(id).copy(nextCommentsPollAt = at)
     }
+
+    override suspend fun recordCommentsPoll(id: Long, at: Instant, error: String?, next: Instant?) {
+        val publication = publications.getValue(id)
+        publications[id] = publication.copy(
+            commentsPolledAt = if (error == null) at else publication.commentsPolledAt,
+            commentsError = error,
+            nextCommentsPollAt = next,
+        )
+    }
+
+    override suspend fun findByRemoteId(platform: Platform, remoteId: String) =
+        publications.values.filter { it.platform == platform && it.remoteId == remoteId }.maxByOrNull { it.id }
 }
 
 class FakeAlertsRepository : AlertsRepository {
@@ -316,6 +328,11 @@ class FakeJobQueue : JobQueue {
         tokenRefreshes += accountId
     }
 
+    val commentNotifications = mutableListOf<CommentNotification>()
+    override suspend fun enqueueCommentNotification(notification: CommentNotification) {
+        commentNotifications += notification
+    }
+
     val imports = mutableListOf<Long>()
     override suspend fun enqueueImport(accountId: Long) {
         imports += accountId
@@ -355,6 +372,11 @@ class FakePlatformAdapter(
     var retention: (Publication, Double) -> List<RetentionPoint>? = { _, _ -> null }
     var published: (Instant?) -> List<RemotePublication> = { emptyList() }
     val listedAfter = mutableListOf<Instant?>()
+    var webhookSubscriptions = 0
+    override suspend fun subscribeToCommentNotifications(account: Account, tokens: AccountTokens): Boolean {
+        webhookSubscriptions++
+        return true
+    }
 
     override suspend fun listPublished(account: Account, tokens: AccountTokens, after: Instant?): List<RemotePublication> {
         listedAfter += after

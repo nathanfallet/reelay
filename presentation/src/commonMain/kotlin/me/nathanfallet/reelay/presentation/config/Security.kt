@@ -13,10 +13,10 @@ const val SESSION_COOKIE = "reelay_session"
 
 /**
  * Paths that stay open with an access token configured: the probe, the login page, the static assets,
- * the OAuth callbacks (the platform redirects the browser there) and the signed media links the
- * platforms fetch.
+ * the OAuth callbacks (the platform redirects the browser there), the signed media links the
+ * platforms fetch, and the platforms' webhooks (which check the platform's own signature).
  */
-private val openPrefixes = listOf("/health", "/login", "/css/", "/js/", "/oauth/", "/media-files/")
+private val openPrefixes = listOf("/health", "/login", "/css/", "/js/", "/oauth/", "/media-files/", "/webhooks/")
 
 /** Host names that mean "this machine": reelay may run without an access token only for them. */
 private val localHosts = setOf("localhost", "127.0.0.1", "::1", "[::1]", "0:0:0:0:0:0:0:1")

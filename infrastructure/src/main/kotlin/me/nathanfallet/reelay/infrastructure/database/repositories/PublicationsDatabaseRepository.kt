@@ -208,4 +208,23 @@ class PublicationsDatabaseRepository(
         }
     }
 
+    override suspend fun recordCommentsPoll(id: Long, at: Instant, error: String?, next: Instant?) {
+        transactionManager.suspendTransaction {
+            Publications.update({ Publications.id eq id }) {
+                if (error == null) it[commentsPolledAt] = at
+                it[commentsError] = error
+                it[nextCommentsPollAt] = next
+            }
+        }
+    }
+
+    override suspend fun findByRemoteId(platform: Platform, remoteId: String): Publication? =
+        transactionManager.suspendTransaction {
+            Publications.selectAll()
+                .where { (Publications.platform eq platform) and (Publications.remoteId eq remoteId) }
+                .orderBy(Publications.id to SortOrder.DESC)
+                .firstOrNull()
+                ?.let { Publications.toPublication(it) }
+        }
+
 }

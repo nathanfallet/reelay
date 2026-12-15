@@ -1,5 +1,7 @@
 package me.nathanfallet.reelay.infrastructure.messaging
 
+import me.nathanfallet.reelay.api.Serialization
+import me.nathanfallet.reelay.domain.models.comments.CommentNotification
 import me.nathanfallet.reelay.domain.services.JobQueue
 
 /** [JobQueue] on RabbitMQ: one message per job, the routing key names the job, the body is the id. */
@@ -21,5 +23,10 @@ class RabbitMQJobQueue(
 
     override suspend fun enqueueImport(accountId: Long) =
         messageBroker.publish(Messaging.EXCHANGE, Messaging.ROUTING_IMPORT, accountId.toString())
+
+    override suspend fun enqueueCommentNotification(notification: CommentNotification) =
+        messageBroker.publish(
+            Messaging.EXCHANGE, Messaging.ROUTING_COMMENT_NOTIFICATION, Serialization.json.encodeToString(notification),
+        )
 
 }

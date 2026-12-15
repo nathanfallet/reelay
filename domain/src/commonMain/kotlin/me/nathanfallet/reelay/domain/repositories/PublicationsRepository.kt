@@ -72,4 +72,10 @@ interface PublicationsRepository {
 
     suspend fun setNextCommentsPoll(id: Long, at: Instant?)
 
+    /** Records a comments read: [error] null when it worked (then [at] is the last success), and the next one. */
+    suspend fun recordCommentsPoll(id: Long, at: Instant, error: String?, next: Instant?)
+
+    /** The publication a platform knows as [remoteId] (a media id), if reelay has it. */
+    suspend fun findByRemoteId(platform: Platform, remoteId: String): Publication?
+
 }

@@ -1,13 +1,18 @@
 package me.nathanfallet.reelay.domain.usecases.comments
 
 /**
- * The comment polling job: fetches a live publication's comments, stores the new ones (the account's
- * own comments are marked as such, and the comments they answer as replied), fires the post's comment
- * triggers on the new comments, and plans the next poll: every interval while the publication is
- * young, less often after two days, never past the configured age.
+ * Reads the comments of a live publication, stores the new ones and runs the post's comment
+ * triggers on them, then schedules the next read. A failed read is recorded on the publication
+ * ([me.nathanfallet.reelay.domain.models.publications.Publication.commentsError]) and retried later.
  */
 interface PollCommentsUseCase {
 
-    suspend operator fun invoke(publicationId: Long)
+    suspend operator fun invoke(publicationId: Long): CommentsPollResult
 
 }
+
+/** What a read found: the comments seen for the first time, or why it failed. Null when nothing was read. */
+data class CommentsPollResult(
+    val newComments: Int,
+    val error: String? = null,
+)

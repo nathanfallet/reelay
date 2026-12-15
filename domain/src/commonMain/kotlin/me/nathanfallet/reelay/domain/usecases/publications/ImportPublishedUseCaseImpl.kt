@@ -31,6 +31,12 @@ class ImportPublishedUseCaseImpl(
         val now = clock.now()
         return try {
             val session = platformSessions.open(accountId, Capability.IMPORT)
+            // Keeps the comment webhooks on, also for accounts connected before they existed.
+            try {
+                session.adapter.subscribeToCommentNotifications(session.account, session.tokens)
+            } catch (e: PlatformException) {
+                // Best effort: the polling covers the comments anyway.
+            }
             // Look back a little before the last import: a post can show up in the list late.
             val after = accountsRepository.lastImportAt(accountId)?.minus(OVERLAP)
             val known = publicationsRepository.remoteIds(accountId)

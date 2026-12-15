@@ -1,5 +1,7 @@
 package me.nathanfallet.reelay.infrastructure.di
 
+import me.nathanfallet.reelay.domain.models.comments.CommentNotification
+import me.nathanfallet.reelay.domain.usecases.comments.ReceiveCommentNotificationUseCase
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.plugins.*
@@ -127,6 +129,9 @@ val Application.infrastructureModule: Module
                         Messaging.ROUTING_COMMENTS to { body -> get<PollCommentsUseCase>()(body.trim().toLong()) },
                         Messaging.ROUTING_REFRESH_TOKENS to { body -> get<RefreshAccountTokensUseCase>()(body.trim().toLong()) },
                         Messaging.ROUTING_IMPORT to { body -> get<ImportPublishedUseCase>()(body.trim().toLong()) },
+                        Messaging.ROUTING_COMMENT_NOTIFICATION to { body ->
+                            get<ReceiveCommentNotificationUseCase>()(Serialization.json.decodeFromString<CommentNotification>(body))
+                        },
                     )
                 )
             }

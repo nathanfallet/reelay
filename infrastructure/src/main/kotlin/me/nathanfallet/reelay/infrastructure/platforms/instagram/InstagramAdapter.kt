@@ -434,6 +434,27 @@ class InstagramAdapter(
         return found
     }
 
+    // ---- Comment webhooks ----
+
+    /**
+     * Turns on the `comments` webhook for the account (`POST /{ig-id}/subscribed_apps`): Meta then
+     * pushes each new comment to `/webhooks/instagram`. Needs the webhook configured on the Meta app
+     * (callback URL, verify token, `comments` field); refused otherwise, which is logged, and the
+     * polling keeps working.
+     */
+    override suspend fun subscribeToCommentNotifications(account: Account, tokens: AccountTokens): Boolean {
+        val s = session(account, tokens)
+        val subscribed = try {
+            s.post("${s.owner}/subscribed_apps", mapOf("subscribed_fields" to "comments")).bool("success") == true
+        } catch (e: PlatformException) {
+            logger.warn("[instagram] comment webhooks refused for @{}: {}", account.username, e.message)
+            return false
+        }
+        if (subscribed) logger.info("[instagram] comment webhooks on for @{}", account.username)
+        else logger.warn("[instagram] Meta did not confirm the comment webhooks for @{}", account.username)
+        return subscribed
+    }
+
     // ---- Measuring ----
 
     override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication): MetricValues {

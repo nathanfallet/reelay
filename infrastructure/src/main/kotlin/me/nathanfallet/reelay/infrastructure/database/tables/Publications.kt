@@ -27,6 +27,8 @@ object Publications : LongIdTable() {
     val snapshotCount = integer("snapshot_count")
     val nextSnapshotAt = timestamp("next_snapshot_at").nullable()
     val nextCommentsPollAt = timestamp("next_comments_poll_at").nullable()
+    val commentsPolledAt = timestamp("comments_polled_at").nullable()
+    val commentsError = text("comments_error").nullable()
     val createdAt = timestamp("created_at")
     val updatedAt = timestamp("updated_at")
 
@@ -35,6 +37,7 @@ object Publications : LongIdTable() {
         index(false, accountId, scheduledAt)
         index(false, nextSnapshotAt)
         index(false, nextCommentsPollAt)
+        index(false, platform, remoteId)
     }
 
     fun toPublication(row: ResultRow) = Publication(
@@ -57,6 +60,8 @@ object Publications : LongIdTable() {
         nextCommentsPollAt = row[nextCommentsPollAt],
         createdAt = row[createdAt],
         updatedAt = row[updatedAt],
+        commentsPolledAt = row[commentsPolledAt],
+        commentsError = row[commentsError],
     )
 
 }

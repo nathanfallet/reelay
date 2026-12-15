@@ -6,7 +6,9 @@ import io.ktor.server.testing.*
 import io.mockk.coEvery
 import io.mockk.mockk
 import me.nathanfallet.reelay.domain.models.comments.*
+import me.nathanfallet.reelay.domain.usecases.comments.CommentsPollResult
 import me.nathanfallet.reelay.domain.usecases.comments.ListCommentsUseCase
+import me.nathanfallet.reelay.domain.usecases.comments.PollCommentsUseCase
 import me.nathanfallet.reelay.domain.usecases.comments.ReplyNotAllowedException
 import me.nathanfallet.reelay.domain.usecases.comments.ReplyToCommentUseCase
 import me.nathanfallet.reelay.domain.usecases.comments.SetCommentIgnoredUseCase
@@ -21,9 +23,20 @@ class CommentsRoutesTest {
     private val listComments = mockk<ListCommentsUseCase>()
     private val reply = mockk<ReplyToCommentUseCase>()
     private val setIgnored = mockk<SetCommentIgnoredUseCase>()
+    private val poll = mockk<PollCommentsUseCase>()
 
     private fun ApplicationTestBuilder.client() = routesUnderTest {
-        commentsRoutes(CommentsRoutesDependencies(listComments, reply, setIgnored))
+        commentsRoutes(CommentsRoutesDependencies(listComments, reply, setIgnored, poll))
+    }
+
+    @Test
+    fun `reads a publication's comments now, and says why a read failed`() = testApplication {
+        coEvery { poll(139) } returns CommentsPollResult(2)
+        coEvery { poll(140) } returns CommentsPollResult(0, "Instagram: (#10) Application does not have permission")
+        val client = client()
+
+        assertEquals(2, client.comments.poll(139).newComments)
+        assertEquals("Instagram: (#10) Application does not have permission", client.comments.poll(140).error)
     }
 
     @Test

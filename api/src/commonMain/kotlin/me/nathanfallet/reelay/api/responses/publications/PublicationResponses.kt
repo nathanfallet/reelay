@@ -24,6 +24,12 @@ data class PublicationResponse(
     val attempts: Int,
     val snapshotCount: Int,
     val nextSnapshotAt: Instant?,
+    /** When the comments are read next (null: not read any more). */
+    val nextCommentsPollAt: Instant? = null,
+    /** The last successful read of the comments. */
+    val commentsPolledAt: Instant? = null,
+    /** Why the latest read of the comments failed; null once one works. */
+    val commentsError: String? = null,
 )
 
 /** A publication with its post's caption, its account and its latest reading ([atAge]: when compared). */

@@ -57,6 +57,11 @@ class PublishingFixture(
     val captureSnapshot = CaptureSnapshotUseCaseImpl(publications, snapshots, accounts, sessions, detectThrottling, runtimeSettings, captureRetention, clock)
     val dispatchSnapshots = DispatchDueSnapshotsUseCaseImpl(publications, jobs, clock)
     val pollComments = PollCommentsUseCaseImpl(publications, comments, replies, triggers, accounts, sessions, responder, runtimeSettings, clock)
+    val receiveCommentNotification = ReceiveCommentNotificationUseCaseImpl(
+        publications, sessions, CommentIngestor(comments, replies, triggers, responder, clock),
+    )
+    val queueCommentNotifications = QueueCommentNotificationsUseCaseImpl(jobs)
+    val dispatchCommentPolls = DispatchDueCommentPollsUseCaseImpl(publications, jobs, clock)
     val replyToComment = ReplyToCommentUseCaseImpl(comments, replies, sessions, responder, clock)
     val setIgnored = SetCommentIgnoredUseCaseImpl(comments, clock)
     val createTrigger = CreateCommentTriggerUseCaseImpl(posts, publications, triggers, platformAdapters)

@@ -15,7 +15,8 @@ class DispatchDueCommentPollsUseCaseImpl(
         val now = clock.now()
         val due = publicationsRepository.listDueForComments(now, 100)
         due.forEach {
-            publicationsRepository.setNextCommentsPoll(it.id, now + 15.minutes)
+            // A short lease: the job sets the real next read; a job lost on the way is retried soon.
+            publicationsRepository.setNextCommentsPoll(it.id, now + 5.minutes)
             jobQueue.enqueueComments(it.id)
         }
         return due.size

@@ -43,7 +43,9 @@ What reelay does for every platform:
 - **Throttle alerts.** An alert is raised when a video is still under a few views at H+2, or when an
   account's latest videos all sit far below its median.
 - **Comments.** Comments are polled in the background and stored with each publication. From the
-  dashboard, the API or the MCP you can list the unanswered ones, reply to them or ignore them.
+  dashboard, the API or the MCP you can list the unanswered ones, reply to them or ignore them. On
+  Instagram, a webhook can deliver them as they are posted (see below); polling stays as the safety
+  net. A failed read is shown with the publication and retried within the hour.
 - **Comment triggers.** A keyword in a comment sends a DM (Instagram private reply), once per person,
   with an optional public reply.
 - **Compare by publication method.** API, inbox draft and manual publications are tagged, so you can
@@ -225,7 +227,7 @@ Notes:
 - With **Standard Access** (the default), the app works for accounts that have a role on it, which
   covers your own accounts. You need Meta's App Review and Business Verification (*Advanced Access*)
   only to serve accounts you do not manage.
-- reelay polls comments instead of using webhooks, so no webhook needs to be set up.
+- Comments are polled every few minutes. For instant comment triggers, set up the webhook below.
 - Instagram caps API-published posts per account per 24 hours (50 or 100, depending on the page of
   Meta's docs). reelay's cadence guard stays far below that.
 - `Invalid platform app` when connecting means the app ID doesn't match the setup: the Meta app ID with
@@ -236,6 +238,26 @@ Notes:
   **API setup with Unified login → Configure your app** requests Instagram access. Then remove the app
   under Facebook's **Settings & privacy → Settings → Business integrations** so Meta asks again, and
   reconnect.
+
+#### Real-time comments (optional webhook)
+
+Without a webhook, a comment waits for the next poll (a few minutes) before its trigger sends the DM.
+With it, Meta calls reelay as soon as the comment is posted.
+
+1. In reelay, open **Settings → Instagram** and set **Webhook verify token** to a random string of your
+   choice. The **App secret** must be set too: reelay checks every notification's signature with it.
+2. In the Meta app, open **Use cases** → **Manage messaging & content on Instagram** → **Customize** →
+   **API setup with Unified login** (or **with Instagram login**) → **Configure webhooks**:
+   - **Callback URL**: `https://<your host>/webhooks/instagram`
+   - **Verify token**: the same string as in step 1.
+   - Select **Verify and save**, then subscribe to the **comments** field.
+3. Reconnect each Instagram account, or wait for the next import (every 6 hours): reelay then subscribes
+   the account to the app's webhooks itself. The logs say `comment webhooks on for @<account>`.
+
+Meta's requirements: the app must be **Live** (published), comment notifications need **Advanced
+Access** to `instagram_manage_comments` (App Review, and Business Verification), and the account must be
+public. Until then the webhook stays silent and polling answers the comments, as before. Meta retries a
+notification for up to 36 hours; a comment is answered once, whichever way it arrives.
 
 ### YouTube
 
@@ -328,7 +350,8 @@ Tools:
   `import_published_posts`
 - **Stats**: `list_publications`, `get_publication_metrics`, `refresh_metrics`, `get_retention_curve`,
   `top_posts`, `compare_publications`
-- **Comments**: `list_comments`, `list_unanswered_comments`, `reply_to_comment`, `ignore_comment`
+- **Comments**: `list_comments`, `poll_comments` (read a publication's comments now, and say why a
+  read failed), `list_unanswered_comments`, `reply_to_comment`, `ignore_comment`
 - **Comment triggers**: `create_comment_trigger`, `list_comment_triggers`,
   `set_comment_trigger_active`, `delete_comment_trigger`, `get_dm_log`
 - **Alerts and settings**: `list_alerts`, `acknowledge_alert`, `get_settings`

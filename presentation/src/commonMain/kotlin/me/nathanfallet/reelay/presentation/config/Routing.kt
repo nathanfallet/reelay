@@ -21,6 +21,7 @@ import me.nathanfallet.reelay.presentation.routes.web.dashboardWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.loginWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.postsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.oAuthWebRoutes
+import me.nathanfallet.reelay.presentation.routes.webhooks.instagramWebhookRoutes
 import me.nathanfallet.reelay.presentation.routes.web.settingsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.webRoutes
 import org.koin.ktor.ext.get
@@ -65,6 +66,9 @@ fun Application.configureRouting() {
         commentsWebRoutes(get())
         settingsWebRoutes(get())
         oAuthWebRoutes(get())
+
+        // Platform webhooks (signed by the platform, open like the OAuth callbacks)
+        instagramWebhookRoutes(get())
         staticResources("", "static")
     }
 }

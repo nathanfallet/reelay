@@ -2,6 +2,7 @@ package me.nathanfallet.reelay.domain.usecases.accounts
 
 import me.nathanfallet.reelay.domain.models.accounts.Account
 import me.nathanfallet.reelay.domain.models.platforms.Platform
+import me.nathanfallet.reelay.domain.models.platforms.PlatformException
 import me.nathanfallet.reelay.domain.repositories.AccountsRepository
 import me.nathanfallet.reelay.domain.repositories.OAuthStatesRepository
 import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapters
@@ -27,6 +28,12 @@ class CompleteAccountConnectionUseCaseImpl(
             accountsRepository.upsertConnected(platform, it, adapter.nextTokenRefresh(it.tokens, now)).also { account ->
                 // Import the posts already on the account (or published while it was disconnected) right away.
                 accountsRepository.setNextImport(account.id, now)
+                // Real-time comments when the platform can push them; the polling stays either way.
+                try {
+                    adapter.subscribeToCommentNotifications(account, it.tokens)
+                } catch (e: PlatformException) {
+                    // Best effort: never fails the connection.
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package me.nathanfallet.reelay.presentation.tools.comments
 
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import me.nathanfallet.reelay.api.responses.comments.CommentsPollResponse
 import me.nathanfallet.reelay.api.responses.comments.CommentsResponse
 import me.nathanfallet.reelay.domain.models.comments.CommentReplyState
 import me.nathanfallet.reelay.presentation.extensions.parseReplyStates
@@ -29,6 +30,19 @@ fun Server.commentsTools(dependencies: CommentsRoutesDependencies) = with(depend
             request.int("limit") ?: 50, request.int("offset") ?: 0,
         )
         toolJson(CommentsResponse(comments.map { it.toCommentResponse() }))
+    }
+    tool(
+        name = "poll_comments",
+        description = "Read the comments of a live publication now instead of waiting for the background read, " +
+                "and run its comment triggers (DMs) on the new ones. Returns how many comments were new, or why " +
+                "the read failed (also kept on the publication as commentsError).",
+        inputSchema = schema(required = listOf("publicationId")) {
+            integerProperty("publicationId", "The reelay publication id.")
+        },
+    ) { request ->
+        val id = request.requireLong("publicationId")
+        val result = pollCommentsUseCase(id)
+        toolJson(CommentsPollResponse(id, result.newComments, result.error))
     }
     tool(
         name = "list_unanswered_comments",

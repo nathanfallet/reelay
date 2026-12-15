@@ -42,6 +42,7 @@ enum class CommentReplyState {
 }
 
 /** A comment as an adapter reads it from the platform. */
+@Serializable
 data class RemoteComment(
     val remoteId: String,
     val parentRemoteId: String?,
@@ -79,4 +80,16 @@ enum class DeliveryStatus { PENDING, SENT, FAILED }
 data class CommentDetail(
     val comment: Comment,
     val replies: List<CommentReply>,
+)
+
+/**
+ * A comment a platform pushed to reelay (a webhook) on its media [mediaRemoteId], for the account
+ * [accountRemoteId]. Handled like a polled one, but within seconds instead of at the next read.
+ */
+@Serializable
+data class CommentNotification(
+    val platform: me.nathanfallet.reelay.domain.models.platforms.Platform,
+    val accountRemoteId: String?,
+    val mediaRemoteId: String,
+    val comment: RemoteComment,
 )

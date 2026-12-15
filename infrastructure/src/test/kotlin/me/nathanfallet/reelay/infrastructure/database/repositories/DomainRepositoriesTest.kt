@@ -181,6 +181,31 @@ abstract class DomainRepositoriesContract(private val transactionManager: Transa
         assertEquals(PublicationMethod.IMPORTED, publications.get(publication.id)!!.method)
     }
 
+    @Test
+    fun `a comments read keeps its last error until a success, and a media is found by its remote id`() = runTest {
+        val account = account()
+        val post = posts.create(PostPayload(caption = "x", mediaIds = listOf(asset("g").id)))
+        val publication = publications.create(post.id, account.id, Platform.INSTAGRAM, PublicationMethod.API_DIRECT, PublicationState.PUBLISHED, t0)
+        publications.update(publication.copy(remoteId = "media-139"))
+
+        publications.recordCommentsPoll(publication.id, t0, null, t0 + 5.minutes)
+        publications.recordCommentsPoll(publication.id, t0 + 5.minutes, "Instagram refused the read 🙅", t0 + 1.hours)
+        val failed = publications.get(publication.id)!!
+        assertEquals(t0, failed.commentsPolledAt, "a failed read keeps the last successful one")
+        assertEquals("Instagram refused the read 🙅", failed.commentsError)
+        assertEquals(t0 + 1.hours, failed.nextCommentsPollAt)
+
+        publications.recordCommentsPoll(publication.id, t0 + 1.hours, null, null)
+        val recovered = publications.get(publication.id)!!
+        assertEquals(t0 + 1.hours, recovered.commentsPolledAt)
+        assertNull(recovered.commentsError)
+        assertNull(recovered.nextCommentsPollAt)
+
+        assertEquals(publication.id, publications.findByRemoteId(Platform.INSTAGRAM, "media-139")?.id)
+        assertNull(publications.findByRemoteId(Platform.TIKTOK, "media-139"))
+        assertNull(publications.findByRemoteId(Platform.INSTAGRAM, "unknown"))
+    }
+
 }
 
 class DomainRepositoriesTest : DomainRepositoriesContract(migratedH2())

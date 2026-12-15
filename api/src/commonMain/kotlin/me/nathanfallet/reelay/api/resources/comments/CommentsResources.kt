@@ -28,4 +28,9 @@ class CommentsApi(
         @Resource("ignore")
         class Ignore(val parent: Id)
     }
+
+    /** POST: reads the comments of the publication `publicationId` now, and runs its triggers. */
+    @Serializable
+    @Resource("poll")
+    class Poll(val parent: CommentsApi = CommentsApi())
 }

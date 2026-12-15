@@ -91,6 +91,13 @@ interface PlatformAdapter {
     suspend fun listPublished(account: Account, tokens: AccountTokens, after: Instant?): List<RemotePublication> =
         throw PlatformException.Unsupported(platform, Capability.IMPORT)
 
+    /**
+     * Asks the platform to push the account's new comments to reelay's webhook, in addition to the
+     * polling. Returns false when the platform has no such push. Idempotent: called at each connection
+     * and with each import.
+     */
+    suspend fun subscribeToCommentNotifications(account: Account, tokens: AccountTokens): Boolean = false
+
     suspend fun deletePost(account: Account, tokens: AccountTokens, publication: Publication): Unit =
         throw PlatformException.Unsupported(platform, Capability.DELETE_POST)
 
