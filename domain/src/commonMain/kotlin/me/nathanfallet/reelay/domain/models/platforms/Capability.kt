@@ -20,4 +20,5 @@ enum class Capability(val label: String) {
     DELETE_POST("Delete a post"),
     IMPORT("Import the posts already published"),
     ACCOUNT_STATS("Followers and posts count of the account"),
+    ACCOUNT_DISCOVERY("Read other public professional accounts (followers, posts and their views)"),
 }

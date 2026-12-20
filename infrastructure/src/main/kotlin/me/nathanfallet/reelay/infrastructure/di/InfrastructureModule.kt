@@ -22,6 +22,8 @@ import me.nathanfallet.reelay.domain.usecases.metrics.DispatchDueSnapshotsUseCas
 import me.nathanfallet.reelay.domain.usecases.publications.DispatchDueImportsUseCase
 import me.nathanfallet.reelay.domain.usecases.accounts.DispatchDueAccountSnapshotsUseCase
 import me.nathanfallet.reelay.domain.usecases.accounts.CaptureAccountSnapshotUseCase
+import me.nathanfallet.reelay.domain.usecases.watch.DispatchDueWatchReadsUseCase
+import me.nathanfallet.reelay.domain.usecases.watch.ReadWatchedAccountUseCase
 import me.nathanfallet.reelay.domain.usecases.publications.DispatchDuePublicationsUseCase
 import me.nathanfallet.reelay.domain.usecases.publications.ImportPublishedUseCase
 import me.nathanfallet.reelay.domain.usecases.publications.PublishPublicationUseCase
@@ -132,6 +134,7 @@ val Application.infrastructureModule: Module
                         Messaging.ROUTING_REFRESH_TOKENS to { body -> get<RefreshAccountTokensUseCase>()(body.trim().toLong()) },
                         Messaging.ROUTING_IMPORT to { body -> get<ImportPublishedUseCase>()(body.trim().toLong()) },
                         Messaging.ROUTING_ACCOUNT_SNAPSHOT to { body -> get<CaptureAccountSnapshotUseCase>()(body.trim().toLong()) },
+                        Messaging.ROUTING_WATCH_READ to { body -> get<ReadWatchedAccountUseCase>()(body.trim().toLong()) },
                         Messaging.ROUTING_COMMENT_NOTIFICATION to { body ->
                             get<ReceiveCommentNotificationUseCase>()(Serialization.json.decodeFromString<CommentNotification>(body))
                         },
@@ -147,6 +150,7 @@ val Application.infrastructureModule: Module
                         "tokens" to { get<DispatchDueTokenRefreshesUseCase>()() },
                         "imports" to { get<DispatchDueImportsUseCase>()() },
                         "accounts" to { get<DispatchDueAccountSnapshotsUseCase>()() },
+                        "watch" to { get<DispatchDueWatchReadsUseCase>()() },
                     )
                 )
             }
@@ -193,5 +197,7 @@ val Application.infrastructureModule: Module
             single<CommentTriggersRepository> { CommentTriggersDatabaseRepository(get()) }
             single<AlertsRepository> { AlertsDatabaseRepository(get()) }
             single<AccountSnapshotsRepository> { AccountSnapshotsDatabaseRepository(get()) }
+            single<WatchedAccountsRepository> { WatchedAccountsDatabaseRepository(get()) }
+            single<WatchedVideosRepository> { WatchedVideosDatabaseRepository(get()) }
         }
     }

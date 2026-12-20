@@ -438,6 +438,42 @@ class InstagramAdapterTest {
     }
 
     @Test
+    fun `another professional account is read through Business Discovery, views included`() = runTest {
+        on(HttpMethod.Get, "/v27.0/1784") {
+            json(
+                """{"business_discovery":{"username":"creator.one","name":"Creator One","followers_count":52000,"media_count":120,
+                "media":{"data":[{"id":"m1","caption":"Hit","media_type":"VIDEO","permalink":"https://www.instagram.com/reel/AbC1/",
+                "timestamp":"2026-12-10T18:00:00+0000","like_count":250,"comments_count":12,"view_count":5000},
+                {"id":"m2","media_type":"IMAGE","permalink":"https://www.instagram.com/p/XyZ2/","timestamp":"2026-12-09T08:00:00+0000",
+                "comments_count":3}]}},"id":"1784"}"""
+            )
+        }
+
+        val found = unified.discoverAccount(account, unifiedTokens, "creator.one")
+
+        assertEquals("Creator One", found.name)
+        assertEquals(52_000, found.followers)
+        assertEquals(listOf(5000L, null), found.media.map { it.views })
+        assertEquals(null, found.media[1].likes, "hidden likes stay absent")
+        assertEquals("", found.media[1].caption)
+        val fields = calls.single().query["fields"]!!
+        assertTrue(fields.startsWith("business_discovery.username(creator.one){"))
+        assertTrue("media.limit(50){" in fields && "view_count" in fields)
+        assertEquals("graph.facebook.com", calls.single().host)
+    }
+
+    @Test
+    fun `a refused Business Discovery says why, and points at the login on an Instagram login`() = runTest {
+        on(HttpMethod.Get, "/v27.0/me") {
+            json("""{"error":{"message":"Invalid user id","code":110,"error_subcode":2207013}}""", HttpStatusCode.BadRequest)
+        }
+
+        val error = assertFailsWith<PlatformException.Rejected> { adapter.discoverAccount(account, tokens, "private.person") }
+        assertTrue("Facebook (Unified) login" in error.message!!)
+        assertTrue("Invalid user id" in error.message!!)
+    }
+
+    @Test
     fun `comment webhooks are switched on for the account, on the host of its login`() = runTest {
         on(HttpMethod.Post, "/v27.0/1784/subscribed_apps") { json("""{"success":true}""") }
         on(HttpMethod.Post, "/v27.0/me/subscribed_apps") { json("""{"success":true}""") }

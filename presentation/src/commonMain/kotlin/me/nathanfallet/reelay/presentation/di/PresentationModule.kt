@@ -8,12 +8,14 @@ import me.nathanfallet.reelay.presentation.routes.media.MediaRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.posts.PostsRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.publications.PublicationsRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.settings.SettingsRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.watch.WatchRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.web.SettingsWebRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.web.WebRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.media.MediaFileRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.web.OAuthWebRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.webhooks.InstagramWebhookRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.web.DashboardWebRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.web.WatchWebRoutesDependencies
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -29,12 +31,14 @@ val presentationModule: Module = module {
     single { PublicationsRoutesDependencies(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single { CommentsRoutesDependencies(get(), get(), get(), get()) }
     single { AlertsRoutesDependencies(get(), get()) }
+    single { WatchRoutesDependencies(get(), get(), get(), get(), get(), get(), get()) }
     // The MCP server (single source of the tool catalog: mounted at /mcp and read by the guide page).
-    single { mcpServer(get(), get(), get(), get(), get(), get(), get()) }
+    single { mcpServer(get(), get(), get(), get(), get(), get(), get(), get()) }
     single { WebRoutesDependencies(get()) }
     single { InstagramWebhookRoutesDependencies(get(), get(), get()) }
     single { DashboardWebRoutesDependencies(get(), get(), get(), get(), get(), get(), get()) }
     single { SettingsWebRoutesDependencies(get(), get()) }
+    single { WatchWebRoutesDependencies(get(), get()) }
     single { OAuthWebRoutesDependencies(get(), get(), get()) }
     single { MediaFileRoutesDependencies(get(), get()) }
 }

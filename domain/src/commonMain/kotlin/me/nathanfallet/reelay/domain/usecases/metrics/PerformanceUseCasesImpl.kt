@@ -46,7 +46,7 @@ class PerformanceAnalytics(
             .filter { it.publishedAt != null }
         val history = metricSnapshotsRepository.listByPublications(publications.map { it.id })
         return publications
-            .map { Tracked(it, it.publishedAt!!, ViewsTimeline(it.publishedAt, history[it.id].orEmpty())) }
+            .map { Tracked(it, it.publishedAt!!, ViewsTimeline.of(it.publishedAt, history[it.id].orEmpty())) }
             .sortedBy { it.publishedAt }
     }
 

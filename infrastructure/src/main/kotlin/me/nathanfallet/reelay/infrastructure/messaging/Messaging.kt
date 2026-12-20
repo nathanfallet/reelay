@@ -23,6 +23,9 @@ object Messaging {
     /** Read one account's followers, following and posts count. */
     const val ROUTING_ACCOUNT_SNAPSHOT = "accounts.snapshot"
 
+    /** Read one watched account (someone else's) and its latest posts. */
+    const val ROUTING_WATCH_READ = "watch.read"
+
     /** A comment a platform pushed (webhook), as JSON: stored and answered right away. */
     const val ROUTING_COMMENT_NOTIFICATION = "comments.notification"
 }

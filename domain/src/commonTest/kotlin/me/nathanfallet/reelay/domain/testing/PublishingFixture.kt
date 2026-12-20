@@ -71,6 +71,13 @@ class PublishingFixture(
     val dispatchAccountSnapshots = DispatchDueAccountSnapshotsUseCaseImpl(accounts, platformAdapters, jobs, clock)
     val captureAccountSnapshot = CaptureAccountSnapshotUseCaseImpl(accounts, accountSnapshots, sessions, clock)
     val listAccountSnapshots = ListAccountSnapshotsUseCaseImpl(accountSnapshots, clock)
+    val watchedAccounts = FakeWatchedAccountsRepository()
+    val watchedVideos = FakeWatchedVideosRepository().also { videos -> watchedAccounts.onDelete = videos::deleteAccount }
+    val watchAnalytics = me.nathanfallet.reelay.domain.usecases.watch.AccountWatchAnalytics(watchedAccounts, watchedVideos, clock)
+    val watchReader = me.nathanfallet.reelay.domain.usecases.watch.AccountWatchReader(
+        watchedAccounts, watchedVideos, accounts, platformAdapters, sessions, jobs, watchAnalytics, clock,
+    )
+    val unfollow = me.nathanfallet.reelay.domain.usecases.watch.UnfollowAccountUseCaseImpl(watchedAccounts)
     val performance = PerformanceAnalytics(publications, snapshots, accounts, accountSnapshots, triggers, PublicationStatsAssembler(posts, accounts, snapshots), clock)
     val listDeliveries = ListTriggerDeliveriesUseCaseImpl(triggers)
     val dispatchCommentPolls = DispatchDueCommentPollsUseCaseImpl(publications, jobs, clock)

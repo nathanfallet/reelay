@@ -27,6 +27,8 @@ documentation wins: please open an issue or a pull request.
 | **Retention curve** | ❌ | ❌ | ✅ `elapsedVideoTimeRatio` × `audienceWatchRatio` (100 points; Shorts support not documented) |
 | **Traffic sources** | ❌ per reel | ⚠️ Business API only (`impression_sources`) | ✅ `insightTrafficSourceType` (incl. `SHORTS`) |
 | **Followers gained per post** | ❌ for reels | ❌ | ✅ `subscribersGained` |
+| **Account followers over time** | ✅ `followers_count`, `follows_count`, `media_count` | ❌ (needs `user.info.stats`, not requested) | ✅ `channels.list` `statistics` (subscribers unless hidden) |
+| **Read other accounts (watch)** | ⚠️ Business Discovery: professional accounts only, `followers_count` and media with `view_count`, `like_count` (unless hidden), `comments_count`; documented for the Facebook Login setup | ❌ | ❌ |
 | **Read comments** | ✅ `GET /{media-id}/comments` | ⚠️ Business API only | ✅ `commentThreads.list` |
 | **Reply to a comment** | ✅ `POST /{comment-id}/replies` | ⚠️ Business API only | ✅ `comments.insert` (`parentId`) |
 | **Private reply (comment → DM)** | ✅ `POST /{ig-id}/messages` `recipient.comment_id`: one message, within 7 days, 750/h | ❌ (Business Messaging, gated) | ❌ no DM API |

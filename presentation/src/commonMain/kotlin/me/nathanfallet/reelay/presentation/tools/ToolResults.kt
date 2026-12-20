@@ -34,6 +34,8 @@ fun CallToolRequest.long(name: String): Long? = arguments?.get(name)?.jsonPrimit
 
 fun CallToolRequest.int(name: String): Int? = arguments?.get(name)?.jsonPrimitive?.intOrNull
 
+fun CallToolRequest.double(name: String): Double? = arguments?.get(name)?.jsonPrimitive?.doubleOrNull
+
 fun CallToolRequest.boolean(name: String): Boolean? = arguments?.get(name)?.jsonPrimitive?.booleanOrNull
 
 fun CallToolRequest.longList(name: String): List<Long>? =
@@ -48,6 +50,9 @@ fun JsonObjectBuilder.stringProperty(name: String, description: String) =
 
 fun JsonObjectBuilder.integerProperty(name: String, description: String) =
     putJsonObject(name) { put("type", "integer"); put("description", description) }
+
+fun JsonObjectBuilder.numberProperty(name: String, description: String) =
+    putJsonObject(name) { put("type", "number"); put("description", description) }
 
 fun JsonObjectBuilder.booleanProperty(name: String, description: String) =
     putJsonObject(name) { put("type", "boolean"); put("description", description) }

@@ -1,5 +1,6 @@
 package me.nathanfallet.reelay.client
 
+import me.nathanfallet.reelay.client.api.watch.WatchApiClient
 import me.nathanfallet.reelay.client.api.accounts.AccountsApiClient
 import me.nathanfallet.reelay.client.api.alerts.AlertsApiClient
 import me.nathanfallet.reelay.client.api.comments.CommentsApiClient
@@ -34,5 +35,8 @@ interface ApiClient {
 
     /** The alerts. */
     val alerts: AlertsApiClient
+
+    /** The account watch: other people's accounts followed for study. */
+    val watch: WatchApiClient
 
 }

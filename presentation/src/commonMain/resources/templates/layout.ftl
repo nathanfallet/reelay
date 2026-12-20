@@ -17,6 +17,7 @@
     <nav class="nav">
         <a href="/"<#if layout.activeNav == "overview"> class="active"</#if>>Overview</a>
         <a href="/stats"<#if layout.activeNav == "stats"> class="active"</#if>>Stats</a>
+        <a href="/watch"<#if layout.activeNav == "watch"> class="active"</#if>>Watch</a>
         <a href="/posts"<#if layout.activeNav == "posts"> class="active"</#if>>Posts</a>
         <a href="/accounts"<#if layout.activeNav == "accounts"> class="active"</#if>>Accounts</a>
         <a href="/comments"<#if layout.activeNav == "comments"> class="active"</#if>>Comments</a>

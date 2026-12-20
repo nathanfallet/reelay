@@ -11,6 +11,8 @@ import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
 import me.nathanfallet.reelay.domain.models.accounts.AccountStats
+import me.nathanfallet.reelay.domain.models.watch.DiscoveredAccount
+import me.nathanfallet.reelay.domain.models.watch.DiscoveredMedia
 import me.nathanfallet.reelay.domain.models.comments.RemoteComment
 import me.nathanfallet.reelay.domain.models.comments.SentMessage
 import me.nathanfallet.reelay.domain.models.media.MediaAsset
@@ -71,6 +73,7 @@ class InstagramAdapter(
         Capability.PRIVATE_REPLY,
         Capability.IMPORT,
         Capability.ACCOUNT_STATS,
+        Capability.ACCOUNT_DISCOVERY,
     )
 
     override val publicationMethod = PublicationMethod.API_DIRECT
@@ -474,6 +477,50 @@ class InstagramAdapter(
         return AccountStats(json.long("followers_count"), json.long("follows_count"), json.long("media_count"))
     }
 
+    /**
+     * Business Discovery: another professional account's followers and its latest posts with their views
+     * (`view_count`, given for other accounts only), likes and comments, read on behalf of [account].
+     * Meta documents it for the Facebook Login setup (graph.facebook.com); a refusal through an
+     * Instagram login says so.
+     */
+    override suspend fun discoverAccount(account: Account, tokens: AccountTokens, username: String): DiscoveredAccount {
+        val s = session(account, tokens)
+        val fields = "business_discovery.username($username){username,name,followers_count,media_count," +
+                "media.limit($DISCOVERY_MEDIA){$DISCOVERY_MEDIA_FIELDS}}"
+        val json = try {
+            s.get(s.owner, mapOf("fields" to fields))
+        } catch (e: PlatformException.Rejected) {
+            if (tokens.kind == UNIFIED) throw PlatformException.Rejected("@$username cannot be read (a personal account, or no such account). ${e.message}")
+            throw PlatformException.Rejected(
+                "@$username cannot be read through @${account.username}, connected with the Instagram login: Business " +
+                    "Discovery needs the Facebook (Unified) login, or the account is personal. ${e.message}"
+            )
+        }
+        val found = json.obj("business_discovery")
+            ?: throw PlatformException.Rejected("Instagram returned nothing for @$username.")
+        val media = found.obj("media")?.array("data").orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { item ->
+            val id = item.string("id") ?: return@mapNotNull null
+            val publishedAt = parseTimestamp(item.string("timestamp")) ?: return@mapNotNull null
+            DiscoveredMedia(
+                remoteId = id,
+                permalink = item.string("permalink"),
+                mediaType = item.string("media_type"),
+                caption = item.string("caption").orEmpty(),
+                publishedAt = publishedAt,
+                views = item.long("view_count"),
+                likes = item.long("like_count"),
+                comments = item.long("comments_count"),
+            )
+        }
+        return DiscoveredAccount(
+            username = found.string("username") ?: username,
+            name = found.string("name"),
+            followers = found.long("followers_count"),
+            mediaCount = found.long("media_count"),
+            media = media,
+        )
+    }
+
     override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication): MetricValues {
         val s = session(account, tokens)
         val id = publication.remoteId ?: throw PlatformException.Rejected("This publication has no Instagram id yet.")
@@ -615,6 +662,10 @@ class InstagramAdapter(
             "instagram_business_manage_messages",
             "instagram_business_manage_insights",
         )
+
+        /** The latest posts read per watched account and day. */
+        const val DISCOVERY_MEDIA = 50
+        private const val DISCOVERY_MEDIA_FIELDS = "id,caption,media_type,permalink,timestamp,like_count,comments_count,view_count"
 
         const val MAX_CAPTION = 2200
         const val MAX_HASHTAGS = 30

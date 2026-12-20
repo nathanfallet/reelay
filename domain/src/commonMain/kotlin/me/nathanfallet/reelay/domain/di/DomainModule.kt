@@ -12,6 +12,7 @@ import me.nathanfallet.reelay.domain.usecases.metrics.*
 import me.nathanfallet.reelay.domain.usecases.posts.*
 import me.nathanfallet.reelay.domain.usecases.publications.*
 import me.nathanfallet.reelay.domain.usecases.settings.*
+import me.nathanfallet.reelay.domain.usecases.watch.*
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -93,6 +94,16 @@ val domainModule: Module = module {
     single<GetAccountsOverviewUseCase> { get<PerformanceAnalytics>() }
     single<ListPostPerformanceUseCase> { get<PerformanceAnalytics>() }
     single<GetViewsCurveUseCase> { get<PerformanceAnalytics>() }
+    single { AccountWatchAnalytics(get(), get()) }
+    single<ListWatchedAccountsUseCase> { get<AccountWatchAnalytics>() }
+    single<GetWatchedAccountUseCase> { get<AccountWatchAnalytics>() }
+    single<FindOutliersUseCase> { get<AccountWatchAnalytics>() }
+    single<GetWatchedVideoUseCase> { get<AccountWatchAnalytics>() }
+    single { AccountWatchReader(get(), get(), get(), get(), get(), get(), get<AccountWatchAnalytics>()) }
+    single<FollowAccountUseCase> { get<AccountWatchReader>() }
+    single<ReadWatchedAccountUseCase> { get<AccountWatchReader>() }
+    single<DispatchDueWatchReadsUseCase> { get<AccountWatchReader>() }
+    single<UnfollowAccountUseCase> { UnfollowAccountUseCaseImpl(get()) }
     single<ListCommentsUseCase> { ListCommentsUseCaseImpl(get(), get()) }
     single<ReplyToCommentUseCase> { ReplyToCommentUseCaseImpl(get(), get(), get(), get()) }
     single<SetCommentIgnoredUseCase> { SetCommentIgnoredUseCaseImpl(get()) }

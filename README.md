@@ -46,6 +46,11 @@ What reelay does for every platform:
   the account's 10 previous posts at the same age (views between two readings are interpolated, and an
   age that no reading came close to stays empty). Each account also gets its views gained per UTC day,
   its median views at 24 h and its posts over 3× that median.
+- **Account watch (Instagram).** Follow other people's public professional accounts to study them: they
+  are read once a day through the official Business Discovery API (followers, their 50 latest posts with
+  views, likes and comments), with no login of theirs. Each post is compared to its own account's median
+  at the same age; the outliers (×3, ×5, ×10), the flops (under half) and median breaks come out, with
+  what the winners share (caption length, hours, like and comment rates). Personal accounts cannot be read.
 - **Throttle alerts.** An alert is raised when a video is still under a few views at H+2, or when an
   account's latest videos all sit far below its median.
 - **Comments.** Comments are polled in the background and stored with each publication. From the
@@ -343,6 +348,9 @@ Notes:
   rate, average watch time, likes, comments, shares and saves in % of views, trigger DMs sent, and its
   views at H+2, H+24 and D+3 as a multiple of its account's median at the same age. Filter by account,
   period and trial reels; sort by any column.
+- **Watch**: follow an account (username and an optional niche), the followed accounts with their
+  median and its shift, then the posts at ×3, ×5 or ×10 their account's median, the flops, and what each
+  group shares. Filter by multiple, period and niche.
 - **Posts**: create, schedule, cancel and retry posts. A post page shows its publications, the views
   over time, the retention curve when there is one, every metric reading, the comments and the comment
   triggers. The views over time are drawn by age against the account's median curve.
@@ -378,6 +386,10 @@ Tools:
 - **Comment triggers**: `create_comment_trigger`, `list_comment_triggers`,
   `set_comment_trigger_active`, `delete_comment_trigger`, `get_dm_log` (who opened each DM, and the
   counts per post)
+- **Account watch**: `follow_account`, `unfollow_account`, `list_followed_accounts`,
+  `account_snapshot` (an account's followers over time and each post against its median at equal age),
+  `find_outliers` (the posts to look at, the flops, and what each group shares), `get_video` (a watched
+  post from its link, with every reading)
 - **Alerts and settings**: `list_alerts`, `acknowledge_alert`, `get_settings`
 
 ### REST API

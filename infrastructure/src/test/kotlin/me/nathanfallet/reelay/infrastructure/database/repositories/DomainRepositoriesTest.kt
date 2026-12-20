@@ -19,6 +19,7 @@ import me.nathanfallet.reelay.domain.models.posts.PostPayload
 import me.nathanfallet.reelay.domain.models.posts.TrialReelStrategy
 import me.nathanfallet.reelay.domain.models.publications.PublicationMethod
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
+import me.nathanfallet.reelay.domain.models.watch.DiscoveredMedia
 import me.nathanfallet.reelay.infrastructure.database.TransactionManager
 import me.nathanfallet.reelay.infrastructure.database.migratedH2
 import me.nathanfallet.reelay.infrastructure.database.migratedMySQL
@@ -41,6 +42,8 @@ abstract class DomainRepositoriesContract(private val transactionManager: Transa
     private val snapshots = MetricSnapshotsDatabaseRepository(transactionManager)
     private val comments = CommentsDatabaseRepository(transactionManager)
     private val triggers = CommentTriggersDatabaseRepository(transactionManager)
+    private val watched = WatchedAccountsDatabaseRepository(transactionManager)
+    private val watchedVideos = WatchedVideosDatabaseRepository(transactionManager)
 
     private val t0 = Instant.parse("2026-12-01T10:00:00Z")
     private val tokens = AccountTokens("secret-access-token", accessTokenExpiresAt = t0 + 1440.hours)
@@ -162,6 +165,38 @@ abstract class DomainRepositoriesContract(private val transactionManager: Transa
         assertNull(snapshots.listByAccount(account.id, t0 + 1.hours).single().stats.following)
         assertEquals(t0 + 6.hours, snapshots.latestByAccounts(listOf(account.id, 999)).getValue(account.id).capturedAt)
         assertTrue(snapshots.latestByAccounts(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `a watched account keeps its readings and posts, each post once, and unfollowing removes them all`() = runTest {
+        val account = watched.create(Platform.INSTAGRAM, "creator.one", "fitness", t0)
+        assertEquals(account, watched.getByUsername(Platform.INSTAGRAM, "creator.one"))
+        assertEquals(listOf(account.id), watched.listDue(t0, 10).map { it.id }, "never read: due")
+
+        watched.addReading(account.id, t0, 52_000, 120)
+        watched.addReading(account.id, t0 + 24.hours, 52_300, null)
+        watched.recordRead(account.id, t0 + 24.hours, "Creator One", null, t0 + 48.hours)
+        assertTrue(watched.listDue(t0 + 30.hours, 10).isEmpty())
+        watched.recordRead(account.id, t0 + 48.hours, null, "refused", t0 + 54.hours)
+        val read = watched.get(account.id)!!
+        assertEquals("Creator One", read.name)
+        assertEquals(t0 + 24.hours, read.lastReadAt, "a failure keeps the last success")
+        assertEquals("refused", read.lastError)
+        assertEquals(listOf(52_300L), watched.listReadings(account.id, t0 + 1.hours).map { it.followers })
+
+        val media = DiscoveredMedia("m1", "https://www.instagram.com/reel/AbC1/", "VIDEO", "Hit", t0 - 2.days, 5_000, 250, 12)
+        val video = watchedVideos.upsert(account.id, media, "AbC1", t0)
+        assertEquals(video.id, watchedVideos.upsert(account.id, media.copy(caption = "Hit, edited"), "AbC1", t0 + 24.hours).id)
+        watchedVideos.addReading(video.id, t0, 5_000, 250, 12)
+        watchedVideos.addReading(video.id, t0 + 24.hours, 6_000, null, 15)
+        assertEquals("Hit, edited", watchedVideos.findByShortcode("AbC1")!!.caption)
+        assertEquals(t0, watchedVideos.findByRemoteId("m1")!!.firstSeenAt)
+        assertEquals(listOf(5_000L, 6_000L), watchedVideos.listReadings(listOf(video.id)).getValue(video.id).map { it.views })
+        assertNull(watchedVideos.listReadings(listOf(video.id)).getValue(video.id).last().likes)
+
+        assertTrue(watched.delete(account.id))
+        assertNull(watchedVideos.get(video.id))
+        assertTrue(watchedVideos.listReadings(listOf(video.id)).isEmpty())
     }
 
     @Test

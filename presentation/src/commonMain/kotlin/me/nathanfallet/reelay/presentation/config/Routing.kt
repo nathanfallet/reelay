@@ -15,12 +15,14 @@ import me.nathanfallet.reelay.presentation.routes.posts.postsRoutes
 import me.nathanfallet.reelay.presentation.routes.publications.publicationsRoutes
 import me.nathanfallet.reelay.presentation.routes.media.mediaFileRoutes
 import me.nathanfallet.reelay.presentation.routes.settings.settingsRoutes
+import me.nathanfallet.reelay.presentation.routes.watch.watchRoutes
 import me.nathanfallet.reelay.presentation.routes.web.accountsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.commentsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.dashboardWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.loginWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.postsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.statsWebRoutes
+import me.nathanfallet.reelay.presentation.routes.web.watchWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.oAuthWebRoutes
 import me.nathanfallet.reelay.presentation.routes.webhooks.instagramWebhookRoutes
 import me.nathanfallet.reelay.presentation.routes.web.settingsWebRoutes
@@ -57,12 +59,14 @@ fun Application.configureRouting() {
         publicationsRoutes(get())
         commentsRoutes(get())
         alertsRoutes(get())
+        watchRoutes(get())
 
         // Server-rendered web UI + its assets
         loginWebRoutes(accessToken)
         webRoutes(get())
         dashboardWebRoutes(get())
         statsWebRoutes(get())
+        watchWebRoutes(get())
         postsWebRoutes(get())
         accountsWebRoutes(get())
         commentsWebRoutes(get())

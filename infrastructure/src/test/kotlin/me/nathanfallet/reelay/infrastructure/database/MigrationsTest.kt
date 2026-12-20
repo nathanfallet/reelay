@@ -41,6 +41,10 @@ class MigrationsTest {
         RetentionCurves,
         Settings,
         TriggerDeliveries,
+        WatchedAccountReadings,
+        WatchedAccounts,
+        WatchedVideoReadings,
+        WatchedVideos,
     )
 
     @Test

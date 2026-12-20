@@ -13,6 +13,7 @@ import me.nathanfallet.reelay.presentation.routes.media.MediaRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.posts.PostsRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.publications.PublicationsRoutesDependencies
 import me.nathanfallet.reelay.presentation.routes.settings.SettingsRoutesDependencies
+import me.nathanfallet.reelay.presentation.routes.watch.WatchRoutesDependencies
 import me.nathanfallet.reelay.presentation.tools.accounts.accountsTools
 import me.nathanfallet.reelay.presentation.tools.alerts.alertsTools
 import me.nathanfallet.reelay.presentation.tools.comments.commentsTools
@@ -21,6 +22,7 @@ import me.nathanfallet.reelay.presentation.tools.posts.postsTools
 import me.nathanfallet.reelay.presentation.tools.posts.triggersTools
 import me.nathanfallet.reelay.presentation.tools.publications.statsTools
 import me.nathanfallet.reelay.presentation.tools.settings.settingsTools
+import me.nathanfallet.reelay.presentation.tools.watch.watchTools
 import org.koin.ktor.ext.get
 
 const val MCP_SERVER_NAME = "reelay"
@@ -42,6 +44,7 @@ fun mcpServer(
     publicationsDependencies: PublicationsRoutesDependencies,
     commentsDependencies: CommentsRoutesDependencies,
     alertsDependencies: AlertsRoutesDependencies,
+    watchDependencies: WatchRoutesDependencies,
 ): Server = Server(
     Implementation(name = MCP_SERVER_NAME, version = MCP_SERVER_VERSION),
     ServerOptions(
@@ -55,6 +58,7 @@ fun mcpServer(
     commentsTools(commentsDependencies)
     triggersTools(postsDependencies)
     alertsTools(alertsDependencies)
+    watchTools(watchDependencies)
     settingsTools(settingsDependencies)
 }
 

@@ -2,6 +2,7 @@ package me.nathanfallet.reelay.domain.services.platforms
 
 import me.nathanfallet.reelay.domain.models.accounts.Account
 import me.nathanfallet.reelay.domain.models.accounts.AccountStats
+import me.nathanfallet.reelay.domain.models.watch.DiscoveredAccount
 import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
@@ -129,6 +130,13 @@ interface PlatformAdapter {
     /** The account's followers, following and posts count, now. */
     suspend fun fetchAccountStats(account: Account, tokens: AccountTokens): AccountStats =
         throw PlatformException.Unsupported(platform, Capability.ACCOUNT_STATS)
+
+    /**
+     * Another account's public numbers, read on behalf of [account]: its followers and its latest posts
+     * with their views, likes and comments. Only professional accounts can be read this way.
+     */
+    suspend fun discoverAccount(account: Account, tokens: AccountTokens, username: String): DiscoveredAccount =
+        throw PlatformException.Unsupported(platform, Capability.ACCOUNT_DISCOVERY)
 
     /** Sends a private reply (a DM tied to the comment). Returns the message's id and recipient. */
     suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): SentMessage =

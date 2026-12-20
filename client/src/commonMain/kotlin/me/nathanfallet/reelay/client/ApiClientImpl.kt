@@ -1,5 +1,6 @@
 package me.nathanfallet.reelay.client
 
+import me.nathanfallet.reelay.client.api.watch.WatchApiClientImpl
 import io.ktor.client.*
 import io.ktor.client.engine.*
 import io.ktor.client.plugins.*
@@ -51,5 +52,6 @@ class ApiClientImpl(
     override val publications = PublicationsApiClientImpl(client)
     override val comments = CommentsApiClientImpl(client)
     override val alerts = AlertsApiClientImpl(client)
+    override val watch = WatchApiClientImpl(client)
 
 }

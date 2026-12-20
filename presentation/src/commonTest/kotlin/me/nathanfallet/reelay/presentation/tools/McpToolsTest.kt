@@ -38,8 +38,11 @@ class McpToolsTest {
     private val comments = CommentsRoutesDependencies(mockk(), mockk(), mockk(), mockk())
     private val alerts = AlertsRoutesDependencies(mockk(), mockk())
     private val settings = SettingsRoutesDependencies(mockk(), mockk())
+    private val watch = me.nathanfallet.reelay.presentation.routes.watch.WatchRoutesDependencies(
+        mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(),
+    )
 
-    private val server: Server = mcpServer(settings, accounts, media, posts, publications, comments, alerts)
+    private val server: Server = mcpServer(settings, accounts, media, posts, publications, comments, alerts, watch)
 
     private suspend fun call(name: String, arguments: JsonObject = buildJsonObject { }): CallToolResult {
         val registered = server.tools[name] ?: fail("No tool named $name")
@@ -60,6 +63,7 @@ class McpToolsTest {
             "list_comments", "poll_comments", "list_unanswered_comments", "reply_to_comment", "ignore_comment",
             "create_comment_trigger", "list_comment_triggers", "set_comment_trigger_active", "delete_comment_trigger", "get_dm_log",
             "list_alerts", "acknowledge_alert", "get_settings",
+            "follow_account", "unfollow_account", "list_followed_accounts", "account_snapshot", "find_outliers", "get_video",
         )
         assertEquals(emptySet(), expected - server.tools.keys)
     }

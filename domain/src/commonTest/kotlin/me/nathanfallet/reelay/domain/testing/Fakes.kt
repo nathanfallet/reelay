@@ -22,6 +22,7 @@ import me.nathanfallet.reelay.domain.services.platforms.PlatformAdapter
 import me.nathanfallet.reelay.domain.services.platforms.RemotePublication
 import me.nathanfallet.reelay.domain.services.platforms.ResolvedPublication
 import me.nathanfallet.reelay.domain.models.comments.*
+import me.nathanfallet.reelay.domain.models.watch.*
 import me.nathanfallet.reelay.domain.models.metrics.MetricSnapshot
 import me.nathanfallet.reelay.domain.models.metrics.MetricValues
 import kotlin.time.Clock
@@ -362,6 +363,11 @@ class FakeJobQueue : JobQueue {
     override suspend fun enqueueAccountSnapshot(accountId: Long) {
         accountSnapshots += accountId
     }
+
+    val watchReads = mutableListOf<Long>()
+    override suspend fun enqueueWatchRead(watchedAccountId: Long) {
+        watchReads += watchedAccountId
+    }
 }
 
 class FakeMediaLinks : MediaLinks {
@@ -378,7 +384,7 @@ class FakePlatformAdapter(
     override val capabilities: Set<Capability> = setOf(
         Capability.PUBLISH_VIDEO, Capability.PUBLISH_CAROUSEL, Capability.TRIAL_REEL, Capability.AI_LABEL,
         Capability.METRICS, Capability.READ_COMMENTS, Capability.REPLY_TO_COMMENT, Capability.PRIVATE_REPLY,
-        Capability.IMPORT, Capability.ACCOUNT_STATS,
+        Capability.IMPORT, Capability.ACCOUNT_STATS, Capability.ACCOUNT_DISCOVERY,
     ),
     override val publicationMethod: PublicationMethod = PublicationMethod.API_DIRECT,
     override val needsPublicMediaUrls: Boolean = true,
@@ -422,6 +428,15 @@ class FakePlatformAdapter(
     }
 
     override suspend fun fetchAccountStats(account: Account, tokens: AccountTokens) = accountStats(account)
+
+    /** What a looked-up account returns, by username; a missing one is refused like a personal account. */
+    val discoverable = mutableMapOf<String, DiscoveredAccount>()
+    val discoveries = mutableListOf<Pair<Long, String>>()
+    override suspend fun discoverAccount(account: Account, tokens: AccountTokens, username: String): DiscoveredAccount {
+        discoveries += account.id to username
+        return discoverable[username]
+            ?: throw me.nathanfallet.reelay.domain.models.platforms.PlatformException.Rejected("@$username is not a professional account.")
+    }
 
     override suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): SentMessage {
         privateReplies += commentRemoteId to text
@@ -609,4 +624,71 @@ class FakeRetentionCurvesRepository : RetentionCurvesRepository {
 
     override suspend fun listByPublication(publicationId: Long) =
         curves.filter { it.publicationId == publicationId }.sortedByDescending { it.capturedAt }
+}
+
+class FakeWatchedAccountsRepository : WatchedAccountsRepository {
+    val accounts = mutableMapOf<Long, WatchedAccount>()
+    val readings = mutableListOf<WatchedAccountReading>()
+    var onDelete: (Long) -> Unit = {}
+    private var nextId = 1L
+
+    override suspend fun create(platform: Platform, username: String, niche: String?, now: Instant) =
+        WatchedAccount(nextId++, platform, username, niche, null, now, null, null, null).also { accounts[it.id] = it }
+    override suspend fun get(id: Long) = accounts[id]
+    override suspend fun getByUsername(platform: Platform, username: String) =
+        accounts.values.firstOrNull { it.platform == platform && it.username == username }
+    override suspend fun list() = accounts.values.sortedBy { it.username }
+    override suspend fun setNiche(id: Long, niche: String?) {
+        accounts[id] = accounts.getValue(id).copy(niche = niche)
+    }
+    override suspend fun delete(id: Long): Boolean {
+        readings.removeAll { it.watchedAccountId == id }
+        onDelete(id)
+        return accounts.remove(id) != null
+    }
+    override suspend fun listDue(now: Instant, limit: Int) =
+        accounts.values.filter { it.nextReadAt?.let { next -> next <= now } ?: true }.take(limit)
+    override suspend fun setNextRead(id: Long, at: Instant) {
+        accounts[id] = accounts.getValue(id).copy(nextReadAt = at)
+    }
+    override suspend fun recordRead(id: Long, at: Instant, name: String?, error: String?, next: Instant) {
+        val account = accounts.getValue(id)
+        accounts[id] = if (error == null) account.copy(name = name ?: account.name, lastReadAt = at, lastError = null, nextReadAt = next)
+        else account.copy(lastError = error, nextReadAt = next)
+    }
+    override suspend fun addReading(id: Long, capturedAt: Instant, followers: Long?, mediaCount: Long?) =
+        WatchedAccountReading(readings.size + 1L, id, capturedAt, followers, mediaCount).also { readings += it }
+    override suspend fun listReadings(id: Long, since: Instant?) =
+        readings.filter { it.watchedAccountId == id && (since == null || it.capturedAt >= since) }.sortedBy { it.capturedAt }
+    override suspend fun listReadingsByAccounts(ids: Collection<Long>, since: Instant?) =
+        ids.associateWith { listReadings(it, since) }.filterValues { it.isNotEmpty() }
+}
+
+class FakeWatchedVideosRepository : WatchedVideosRepository {
+    val videos = mutableMapOf<Long, WatchedVideo>()
+    val readings = mutableListOf<WatchedVideoReading>()
+    private var nextId = 1L
+
+    override suspend fun upsert(watchedAccountId: Long, media: DiscoveredMedia, shortcode: String?, now: Instant): WatchedVideo {
+        val existing = videos.values.firstOrNull { it.watchedAccountId == watchedAccountId && it.remoteId == media.remoteId }
+        val video = existing?.copy(caption = media.caption, permalink = media.permalink ?: existing.permalink)
+            ?: WatchedVideo(nextId++, watchedAccountId, media.remoteId, shortcode, media.permalink, media.mediaType, media.caption, media.publishedAt, now)
+        videos[video.id] = video
+        return video
+    }
+    override suspend fun addReading(videoId: Long, capturedAt: Instant, views: Long?, likes: Long?, comments: Long?) =
+        WatchedVideoReading(readings.size + 1L, videoId, capturedAt, views, likes, comments).also { readings += it }
+    override suspend fun listByAccounts(watchedAccountIds: Collection<Long>) =
+        videos.values.filter { it.watchedAccountId in watchedAccountIds }
+    override suspend fun listReadings(videoIds: Collection<Long>) =
+        readings.filter { it.videoId in videoIds }.sortedBy { it.capturedAt }.groupBy { it.videoId }
+    override suspend fun get(id: Long) = videos[id]
+    override suspend fun findByShortcode(shortcode: String) = videos.values.firstOrNull { it.shortcode == shortcode }
+    override suspend fun findByRemoteId(remoteId: String) = videos.values.firstOrNull { it.remoteId == remoteId }
+
+    fun deleteAccount(watchedAccountId: Long) {
+        val ids = videos.values.filter { it.watchedAccountId == watchedAccountId }.map { it.id }.toSet()
+        readings.removeAll { it.videoId in ids }
+        ids.forEach { videos.remove(it) }
+    }
 }

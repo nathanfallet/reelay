@@ -20,6 +20,8 @@ interface JobQueue {
 
     suspend fun enqueueAccountSnapshot(accountId: Long)
 
+    suspend fun enqueueWatchRead(watchedAccountId: Long)
+
     suspend fun enqueueCommentNotification(notification: CommentNotification)
 
 }
