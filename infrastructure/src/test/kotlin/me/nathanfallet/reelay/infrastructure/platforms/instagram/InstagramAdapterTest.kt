@@ -424,6 +424,20 @@ class InstagramAdapterTest {
     }
 
     @Test
+    fun `the account's followers are read on the host of its login`() = runTest {
+        on(HttpMethod.Get, "/v27.0/1784") { json("""{"followers_count":1520,"follows_count":12,"media_count":84,"id":"1784"}""") }
+        on(HttpMethod.Get, "/v27.0/me") { json("""{"followers_count":900,"media_count":10}""") }
+
+        val unifiedStats = unified.fetchAccountStats(account, unifiedTokens)
+        val instagramStats = adapter.fetchAccountStats(account, tokens)
+
+        assertEquals(AccountStats(1520, 12, 84), unifiedStats)
+        assertEquals(AccountStats(900, null, 10), instagramStats)
+        assertEquals("followers_count,follows_count,media_count", calls[0].query["fields"])
+        assertEquals(listOf("graph.facebook.com", "graph.instagram.com"), calls.map { it.host })
+    }
+
+    @Test
     fun `comment webhooks are switched on for the account, on the host of its login`() = runTest {
         on(HttpMethod.Post, "/v27.0/1784/subscribed_apps") { json("""{"success":true}""") }
         on(HttpMethod.Post, "/v27.0/me/subscribed_apps") { json("""{"success":true}""") }

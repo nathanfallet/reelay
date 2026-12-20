@@ -5,6 +5,9 @@ import me.nathanfallet.reelay.domain.models.settings.Setting
 import me.nathanfallet.reelay.domain.services.CommentResponder
 import me.nathanfallet.reelay.domain.services.PublicationDispatcher
 import me.nathanfallet.reelay.domain.services.platforms.PlatformSessions
+import me.nathanfallet.reelay.domain.usecases.accounts.CaptureAccountSnapshotUseCaseImpl
+import me.nathanfallet.reelay.domain.usecases.accounts.DispatchDueAccountSnapshotsUseCaseImpl
+import me.nathanfallet.reelay.domain.usecases.accounts.ListAccountSnapshotsUseCaseImpl
 import me.nathanfallet.reelay.domain.usecases.alerts.DetectThrottlingUseCaseImpl
 import me.nathanfallet.reelay.domain.usecases.comments.*
 import me.nathanfallet.reelay.domain.usecases.metrics.CaptureRetentionUseCaseImpl
@@ -62,6 +65,10 @@ class PublishingFixture(
     )
     val queueCommentNotifications = QueueCommentNotificationsUseCaseImpl(jobs)
     val recordDmSeen = RecordDmSeenUseCaseImpl(triggers)
+    val accountSnapshots = FakeAccountSnapshotsRepository()
+    val dispatchAccountSnapshots = DispatchDueAccountSnapshotsUseCaseImpl(accounts, platformAdapters, jobs, clock)
+    val captureAccountSnapshot = CaptureAccountSnapshotUseCaseImpl(accounts, accountSnapshots, sessions, clock)
+    val listAccountSnapshots = ListAccountSnapshotsUseCaseImpl(accountSnapshots, clock)
     val listDeliveries = ListTriggerDeliveriesUseCaseImpl(triggers)
     val dispatchCommentPolls = DispatchDueCommentPollsUseCaseImpl(publications, jobs, clock)
     val replyToComment = ReplyToCommentUseCaseImpl(comments, replies, sessions, responder, clock)

@@ -23,7 +23,7 @@ import org.koin.dsl.module
  */
 val presentationModule: Module = module {
     single { SettingsRoutesDependencies(get(), get()) }
-    single { AccountsRoutesDependencies(get(), get(), get(), get(), get(), get(), get()) }
+    single { AccountsRoutesDependencies(get(), get(), get(), get(), get(), get(), get(), get()) }
     single { MediaRoutesDependencies(get(), get(), get(), get(), get()) }
     single { PostsRoutesDependencies(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single { PublicationsRoutesDependencies(get(), get(), get(), get(), get(), get(), get(), get()) }

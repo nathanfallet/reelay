@@ -1,6 +1,7 @@
 package me.nathanfallet.reelay.domain.services.platforms
 
 import me.nathanfallet.reelay.domain.models.accounts.Account
+import me.nathanfallet.reelay.domain.models.accounts.AccountStats
 import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
@@ -124,6 +125,10 @@ interface PlatformAdapter {
     /** Answers a comment publicly. Returns the reply's remote id. */
     suspend fun replyToComment(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): String =
         throw PlatformException.Unsupported(platform, Capability.REPLY_TO_COMMENT)
+
+    /** The account's followers, following and posts count, now. */
+    suspend fun fetchAccountStats(account: Account, tokens: AccountTokens): AccountStats =
+        throw PlatformException.Unsupported(platform, Capability.ACCOUNT_STATS)
 
     /** Sends a private reply (a DM tied to the comment). Returns the message's id and recipient. */
     suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): SentMessage =

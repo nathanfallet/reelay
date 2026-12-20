@@ -303,6 +303,26 @@ class YouTubeAdapterTest {
 
 
     @Test
+    fun `the channel's subscribers are read, and left out when hidden`() = runTest {
+        with(http) {
+            on(HttpMethod.Get, "/youtube/v3/channels") {
+                json("""{"items":[{"id":"UC123","statistics":{"subscriberCount":"1520","hiddenSubscriberCount":false,"videoCount":"84"}}]}""")
+            }
+            on(HttpMethod.Get, "/youtube/v3/channels") {
+                json("""{"items":[{"id":"UC123","statistics":{"hiddenSubscriberCount":true,"videoCount":"84"}}]}""")
+            }
+        }
+
+        val visible = adapter.fetchAccountStats(account, tokens)
+        val hidden = adapter.fetchAccountStats(account, tokens)
+
+        assertEquals(1520, visible.followers)
+        assertEquals(84, visible.mediaCount)
+        assertNull(hidden.followers)
+        assertEquals("statistics", http.calls[0].query["part"])
+    }
+
+    @Test
     fun `listPublished keeps the channel's public Shorts`() = runTest {
         with(http) {
             on(HttpMethod.Get, "/youtube/v3/channels") {

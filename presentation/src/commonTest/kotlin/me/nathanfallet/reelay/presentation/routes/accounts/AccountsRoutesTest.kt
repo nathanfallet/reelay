@@ -7,6 +7,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import me.nathanfallet.reelay.api.requests.accounts.UpdateCadenceRequest
+import me.nathanfallet.reelay.domain.models.accounts.AccountSnapshot
+import me.nathanfallet.reelay.domain.models.accounts.AccountStats
 import me.nathanfallet.reelay.domain.models.accounts.CadenceRule
 import me.nathanfallet.reelay.domain.models.publications.CadenceVerdict
 import me.nathanfallet.reelay.domain.usecases.accounts.*
@@ -29,9 +31,10 @@ class AccountsRoutesTest {
     private val deleteAccount = mockk<DeleteAccountUseCase>()
     private val checkCadence = mockk<CheckCadenceUseCase>()
     private val queueImport = mockk<QueueImportUseCase>()
+    private val listSnapshots = mockk<ListAccountSnapshotsUseCase>()
 
     private fun ApplicationTestBuilder.client() = routesUnderTest {
-        accountsRoutes(AccountsRoutesDependencies(listPlatforms, listAccounts, getAccount, updateCadence, deleteAccount, checkCadence, queueImport))
+        accountsRoutes(AccountsRoutesDependencies(listPlatforms, listAccounts, getAccount, updateCadence, deleteAccount, checkCadence, queueImport, listSnapshots))
     }
 
     @Test
@@ -41,6 +44,22 @@ class AccountsRoutesTest {
         val accounts = client().accounts.getAll().accounts
         assertEquals(listOf("creator"), accounts.map { it.username })
         assertEquals("instagram", accounts.single().platform)
+    }
+
+    @Test
+    fun `an account's followers over time`() = testApplication {
+        coEvery { getAccount(1) } returns Fixtures.account
+        coEvery { getAccount(9) } returns null
+        coEvery { listSnapshots(1, 30) } returns listOf(
+            AccountSnapshot(1, 1, Fixtures.now, AccountStats(followers = 1000, mediaCount = 50)),
+            AccountSnapshot(2, 1, Fixtures.now + 360.minutes, AccountStats(followers = 1012, mediaCount = 51)),
+        )
+        val client = client()
+
+        val history = client.accounts.snapshots(1, 30)
+        assertEquals(listOf(1000L, 1012L), history.snapshots.map { it.followers })
+        val missing = assertFailsWith<ClientRequestException> { client.accounts.snapshots(9) }
+        assertEquals(HttpStatusCode.NotFound, missing.response.status)
     }
 
     @Test

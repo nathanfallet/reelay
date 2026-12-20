@@ -26,6 +26,11 @@ class AccountsApi {
         @Serializable
         @Resource("import")
         class Import(val parent: Id)
+
+        /** The account's readings (followers, following, posts) over the last [days] days. */
+        @Serializable
+        @Resource("snapshots")
+        class Snapshots(val parent: Id, val days: Int = 90)
     }
 }
 

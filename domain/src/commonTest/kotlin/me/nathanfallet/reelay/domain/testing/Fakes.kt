@@ -127,7 +127,27 @@ class FakeAccountsRepository(private val clock: Clock) : AccountsRepository {
         if (next != null) nextImports[id] = next
     }
 
+    override suspend fun listDueForStats(now: Instant) = accounts.values.filter {
+        it.status == AccountStatus.CONNECTED && (it.nextStatsAt?.let { next -> next <= now } ?: true)
+    }
+    override suspend fun setNextStats(id: Long, at: Instant) {
+        accounts[id] = accounts.getValue(id).copy(nextStatsAt = at)
+    }
+
     override suspend fun delete(id: Long) = accounts.remove(id) != null
+}
+
+class FakeAccountSnapshotsRepository : AccountSnapshotsRepository {
+    val snapshots = mutableListOf<AccountSnapshot>()
+
+    override suspend fun create(accountId: Long, capturedAt: Instant, stats: AccountStats) =
+        AccountSnapshot(snapshots.size + 1L, accountId, capturedAt, stats).also { snapshots += it }
+
+    override suspend fun listByAccount(accountId: Long, since: Instant?) =
+        snapshots.filter { it.accountId == accountId && (since == null || it.capturedAt >= since) }.sortedBy { it.capturedAt }
+
+    override suspend fun latestByAccounts(accountIds: Collection<Long>) =
+        snapshots.filter { it.accountId in accountIds }.groupBy { it.accountId }.mapValues { (_, list) -> list.maxBy { it.capturedAt } }
 }
 
 class FakeMediaAssetsRepository(private val clock: Clock) : MediaAssetsRepository {
@@ -337,6 +357,11 @@ class FakeJobQueue : JobQueue {
     override suspend fun enqueueImport(accountId: Long) {
         imports += accountId
     }
+
+    val accountSnapshots = mutableListOf<Long>()
+    override suspend fun enqueueAccountSnapshot(accountId: Long) {
+        accountSnapshots += accountId
+    }
 }
 
 class FakeMediaLinks : MediaLinks {
@@ -353,7 +378,7 @@ class FakePlatformAdapter(
     override val capabilities: Set<Capability> = setOf(
         Capability.PUBLISH_VIDEO, Capability.PUBLISH_CAROUSEL, Capability.TRIAL_REEL, Capability.AI_LABEL,
         Capability.METRICS, Capability.READ_COMMENTS, Capability.REPLY_TO_COMMENT, Capability.PRIVATE_REPLY,
-        Capability.IMPORT,
+        Capability.IMPORT, Capability.ACCOUNT_STATS,
     ),
     override val publicationMethod: PublicationMethod = PublicationMethod.API_DIRECT,
     override val needsPublicMediaUrls: Boolean = true,
@@ -367,6 +392,7 @@ class FakePlatformAdapter(
     var privateReply: (String, String) -> String = { commentId, _ -> "dm-$commentId" }
     /** The recipient a private reply reports (Instagram's `recipient_id`), by comment id. */
     var privateReplyRecipient: (String) -> String? = { null }
+    var accountStats: (Account) -> AccountStats = { AccountStats(followers = 1000, following = 10, mediaCount = 50) }
     var publicReply: (String, String) -> String = { commentId, _ -> "reply-$commentId" }
     val privateReplies = mutableListOf<Pair<String, String>>()
     val publicReplies = mutableListOf<Pair<String, String>>()
@@ -394,6 +420,8 @@ class FakePlatformAdapter(
         publicReplies += commentRemoteId to text
         return publicReply(commentRemoteId, text)
     }
+
+    override suspend fun fetchAccountStats(account: Account, tokens: AccountTokens) = accountStats(account)
 
     override suspend fun sendPrivateReply(account: Account, tokens: AccountTokens, commentRemoteId: String, text: String): SentMessage {
         privateReplies += commentRemoteId to text

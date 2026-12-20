@@ -17,6 +17,7 @@ import me.nathanfallet.reelay.presentation.extensions.postAction
 import me.nathanfallet.reelay.presentation.mappers.accounts.toAccountResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toCadenceVerdictResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toPlatformResponse
+import me.nathanfallet.reelay.presentation.mappers.accounts.toResponse
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -29,6 +30,7 @@ data class AccountsRoutesDependencies(
     val deleteAccountUseCase: DeleteAccountUseCase,
     val checkCadenceUseCase: CheckCadenceUseCase,
     val queueImportUseCase: QueueImportUseCase,
+    val listAccountSnapshotsUseCase: ListAccountSnapshotsUseCase,
 )
 
 fun Route.accountsRoutes(dependencies: AccountsRoutesDependencies) = with(dependencies) {
@@ -51,6 +53,11 @@ fun Route.accountsRoutes(dependencies: AccountsRoutesDependencies) = with(depend
     postAction<AccountsApi.Id.Import> { params ->
         if (queueImportUseCase(params.parent.id)) call.respond(HttpStatusCode.Accepted)
         else call.respond(HttpStatusCode.NotFound, "Account ${params.parent.id} not found")
+    }
+    get<AccountsApi.Id.Snapshots> { params ->
+        getAccountUseCase(params.parent.id)
+            ?: return@get call.respond(HttpStatusCode.NotFound, "Account ${params.parent.id} not found")
+        call.respond(listAccountSnapshotsUseCase(params.parent.id, params.days).toResponse(params.parent.id))
     }
     delete<AccountsApi.Id> { params ->
         if (deleteAccountUseCase(params.id)) call.respond(HttpStatusCode.NoContent)

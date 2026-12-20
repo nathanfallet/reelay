@@ -8,6 +8,7 @@ import me.nathanfallet.reelay.api.responses.accounts.PlatformsResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toAccountResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toCadenceVerdictResponse
 import me.nathanfallet.reelay.presentation.mappers.accounts.toPlatformResponse
+import me.nathanfallet.reelay.presentation.mappers.accounts.toResponse
 import me.nathanfallet.reelay.presentation.routes.accounts.AccountsRoutesDependencies
 import me.nathanfallet.reelay.presentation.tools.*
 import kotlin.time.Clock
@@ -62,6 +63,19 @@ fun Server.accountsTools(dependencies: AccountsRoutesDependencies) = with(depend
         val accountId = request.requireLong("accountId")
         if (!queueImportUseCase(accountId)) return@tool toolError("Account $accountId not found.")
         toolJson(buildJsonObject { put("queued", true); put("accountId", accountId) })
+    }
+    tool(
+        name = "get_account_history",
+        description = "An account's readings over time: followers, following and posts count, read every 6 hours " +
+                "from the platform's API (oldest first). Use it for followers gained per day or per week.",
+        inputSchema = schema(required = listOf("accountId")) {
+            integerProperty("accountId", "The account id (see list_accounts).")
+            integerProperty("days", "How many days back (default 90).")
+        },
+    ) { request ->
+        val accountId = request.requireLong("accountId")
+        getAccountUseCase(accountId) ?: return@tool toolError("Account $accountId not found.")
+        toolJson(listAccountSnapshotsUseCase(accountId, request.int("days") ?: 90).toResponse(accountId))
     }
     tool(
         name = "check_cadence",

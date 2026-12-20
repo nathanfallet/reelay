@@ -24,6 +24,9 @@ class RabbitMQJobQueue(
     override suspend fun enqueueImport(accountId: Long) =
         messageBroker.publish(Messaging.EXCHANGE, Messaging.ROUTING_IMPORT, accountId.toString())
 
+    override suspend fun enqueueAccountSnapshot(accountId: Long) =
+        messageBroker.publish(Messaging.EXCHANGE, Messaging.ROUTING_ACCOUNT_SNAPSHOT, accountId.toString())
+
     override suspend fun enqueueCommentNotification(notification: CommentNotification) =
         messageBroker.publish(
             Messaging.EXCHANGE, Messaging.ROUTING_COMMENT_NOTIFICATION, Serialization.json.encodeToString(notification),

@@ -20,6 +20,9 @@ object Messaging {
     /** Import the posts already live on one account (whole history first, then what is new). */
     const val ROUTING_IMPORT = "accounts.import"
 
+    /** Read one account's followers, following and posts count. */
+    const val ROUTING_ACCOUNT_SNAPSHOT = "accounts.snapshot"
+
     /** A comment a platform pushed (webhook), as JSON: stored and answered right away. */
     const val ROUTING_COMMENT_NOTIFICATION = "comments.notification"
 }

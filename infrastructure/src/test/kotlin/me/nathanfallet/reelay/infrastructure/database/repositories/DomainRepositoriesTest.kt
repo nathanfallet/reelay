@@ -1,6 +1,7 @@
 package me.nathanfallet.reelay.infrastructure.database.repositories
 
 import kotlinx.coroutines.test.runTest
+import me.nathanfallet.reelay.domain.models.accounts.AccountStats
 import me.nathanfallet.reelay.domain.models.accounts.AccountStatus
 import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
@@ -138,6 +139,25 @@ abstract class DomainRepositoriesContract(private val transactionManager: Transa
         assertNotNull(first)
         assertNull(second)
         assertEquals(1, triggers.listDeliveries(post.id, 10, 0).size)
+    }
+
+    @Test
+    fun `an account's readings are kept in order, and the reading is scheduled`() = runTest {
+        val account = account()
+        val snapshots = AccountSnapshotsDatabaseRepository(transactionManager)
+        assertEquals(listOf(account.id), accounts.listDueForStats(t0).map { it.id }, "never read: due")
+
+        snapshots.create(account.id, t0, AccountStats(followers = 1000, following = 10, mediaCount = 50))
+        snapshots.create(account.id, t0 + 6.hours, AccountStats(followers = 1012, following = null, mediaCount = 51))
+        accounts.setNextStats(account.id, t0 + 12.hours)
+
+        assertTrue(accounts.listDueForStats(t0 + 7.hours).isEmpty())
+        assertEquals(t0 + 12.hours, accounts.get(account.id)!!.nextStatsAt)
+        assertEquals(listOf(1000L, 1012L), snapshots.listByAccount(account.id, null).map { it.stats.followers })
+        assertEquals(listOf(1012L), snapshots.listByAccount(account.id, t0 + 1.hours).map { it.stats.followers })
+        assertNull(snapshots.listByAccount(account.id, t0 + 1.hours).single().stats.following)
+        assertEquals(t0 + 6.hours, snapshots.latestByAccounts(listOf(account.id, 999)).getValue(account.id).capturedAt)
+        assertTrue(snapshots.latestByAccounts(emptyList()).isEmpty())
     }
 
     @Test

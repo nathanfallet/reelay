@@ -1,9 +1,12 @@
 package me.nathanfallet.reelay.presentation.mappers.accounts
 
 import me.nathanfallet.reelay.api.responses.accounts.AccountResponse
+import me.nathanfallet.reelay.api.responses.accounts.AccountSnapshotResponse
+import me.nathanfallet.reelay.api.responses.accounts.AccountSnapshotsResponse
 import me.nathanfallet.reelay.api.responses.accounts.CadenceVerdictResponse
 import me.nathanfallet.reelay.api.responses.accounts.PlatformResponse
 import me.nathanfallet.reelay.domain.models.accounts.Account
+import me.nathanfallet.reelay.domain.models.accounts.AccountSnapshot
 import me.nathanfallet.reelay.domain.models.platforms.PlatformInfo
 import me.nathanfallet.reelay.domain.models.publications.CadenceVerdict
 
@@ -41,4 +44,9 @@ fun CadenceVerdict.toCadenceVerdictResponse() = CadenceVerdictResponse(
     allowed = allowed,
     reasons = reasons,
     nextAllowedAt = nextAllowedAt,
+)
+
+fun List<AccountSnapshot>.toResponse(accountId: Long) = AccountSnapshotsResponse(
+    accountId = accountId,
+    snapshots = map { AccountSnapshotResponse(it.capturedAt, it.stats.followers, it.stats.following, it.stats.mediaCount) },
 )

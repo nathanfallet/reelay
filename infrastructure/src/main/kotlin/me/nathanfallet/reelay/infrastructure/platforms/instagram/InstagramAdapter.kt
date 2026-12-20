@@ -10,6 +10,7 @@ import me.nathanfallet.reelay.domain.models.accounts.Account
 import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
+import me.nathanfallet.reelay.domain.models.accounts.AccountStats
 import me.nathanfallet.reelay.domain.models.comments.RemoteComment
 import me.nathanfallet.reelay.domain.models.comments.SentMessage
 import me.nathanfallet.reelay.domain.models.media.MediaAsset
@@ -69,6 +70,7 @@ class InstagramAdapter(
         Capability.REPLY_TO_COMMENT,
         Capability.PRIVATE_REPLY,
         Capability.IMPORT,
+        Capability.ACCOUNT_STATS,
     )
 
     override val publicationMethod = PublicationMethod.API_DIRECT
@@ -465,6 +467,12 @@ class InstagramAdapter(
     }
 
     // ---- Measuring ----
+
+    override suspend fun fetchAccountStats(account: Account, tokens: AccountTokens): AccountStats {
+        val s = session(account, tokens)
+        val json = s.get(s.owner, mapOf("fields" to "followers_count,follows_count,media_count"))
+        return AccountStats(json.long("followers_count"), json.long("follows_count"), json.long("media_count"))
+    }
 
     override suspend fun fetchMetrics(account: Account, tokens: AccountTokens, publication: Publication): MetricValues {
         val s = session(account, tokens)

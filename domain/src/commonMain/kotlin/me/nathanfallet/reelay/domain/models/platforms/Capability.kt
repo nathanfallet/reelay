@@ -19,4 +19,5 @@ enum class Capability(val label: String) {
     PRIVATE_REPLY("Private reply (comment → DM)"),
     DELETE_POST("Delete a post"),
     IMPORT("Import the posts already published"),
+    ACCOUNT_STATS("Followers and posts count of the account"),
 }

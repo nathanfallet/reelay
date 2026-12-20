@@ -40,6 +40,8 @@ What reelay does for every platform:
   every post is measured, not only those reelay published.
 - **API or nothing.** Every number comes from an official API, read in the background. When a platform
   exposes nothing for a metric, reelay leaves it empty.
+- **Followers over time.** Each account's followers, following and posts count are read every 6 hours
+  (Instagram, YouTube), so the followers gained per day can be followed.
 - **Throttle alerts.** An alert is raised when a video is still under a few views at H+2, or when an
   account's latest videos all sit far below its median.
 - **Comments.** Comments are polled in the background and stored with each publication. From the
@@ -357,7 +359,7 @@ Tools:
 - **Posts**: `create_post`, `update_post`, `cancel_post`, `delete_post`, `get_post`, `list_posts`,
   `retry_publication`, `register_manual_publication`
 - **Accounts**: `list_platforms`, `list_accounts`, `set_account_cadence`, `check_cadence`,
-  `import_published_posts`
+  `import_published_posts`, `get_account_history`
 - **Stats**: `list_publications`, `get_publication_metrics`, `refresh_metrics`, `get_retention_curve`,
   `top_posts`, `compare_publications`
 - **Comments**: `list_comments`, `poll_comments` (read a publication's comments now, and say why a

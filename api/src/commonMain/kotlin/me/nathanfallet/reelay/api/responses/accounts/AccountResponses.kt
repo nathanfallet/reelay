@@ -41,6 +41,19 @@ data class AccountResponse(
 @Serializable
 data class AccountsResponse(val accounts: List<AccountResponse>)
 
+/** One dated reading of an account. Null where the platform gave nothing. */
+@Serializable
+data class AccountSnapshotResponse(
+    val capturedAt: Instant,
+    val followers: Long?,
+    val following: Long?,
+    val mediaCount: Long?,
+)
+
+/** An account's readings, oldest first. */
+@Serializable
+data class AccountSnapshotsResponse(val accountId: Long, val snapshots: List<AccountSnapshotResponse>)
+
 /** Whether one more publication fits an account's cadence, why not, and the next slot that fits. */
 @Serializable
 data class CadenceVerdictResponse(

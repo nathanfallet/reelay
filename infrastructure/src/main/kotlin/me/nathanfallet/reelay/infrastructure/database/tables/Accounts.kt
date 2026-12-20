@@ -26,6 +26,7 @@ object Accounts : LongIdTable() {
     val lastImportAt = timestamp("last_import_at").nullable()
     val nextImportAt = timestamp("next_import_at").nullable()
     val lastImportError = text("last_import_error").nullable()
+    val nextStatsAt = timestamp("next_stats_at").nullable()
     val createdAt = timestamp("created_at")
     val updatedAt = timestamp("updated_at")
 
@@ -51,6 +52,7 @@ object Accounts : LongIdTable() {
         lastImportAt = row[lastImportAt],
         nextImportAt = row[nextImportAt],
         lastImportError = row[lastImportError],
+        nextStatsAt = row[nextStatsAt],
     )
 
 }

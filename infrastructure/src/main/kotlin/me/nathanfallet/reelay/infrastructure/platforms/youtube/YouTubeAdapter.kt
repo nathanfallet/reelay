@@ -11,6 +11,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.*
 import me.nathanfallet.reelay.domain.models.accounts.Account
+import me.nathanfallet.reelay.domain.models.accounts.AccountStats
 import me.nathanfallet.reelay.domain.models.accounts.AccountTokens
 import me.nathanfallet.reelay.domain.models.accounts.AuthorizationRequest
 import me.nathanfallet.reelay.domain.models.accounts.ConnectedAccount
@@ -66,6 +67,7 @@ class YouTubeAdapter(
         Capability.READ_COMMENTS,
         Capability.REPLY_TO_COMMENT,
         Capability.DELETE_POST,
+        Capability.ACCOUNT_STATS,
         Capability.IMPORT,
     )
 
@@ -301,6 +303,24 @@ class YouTubeAdapter(
             throw PlatformException.Rejected("Video $id belongs to another channel than @${account.username}.")
         }
         return ResolvedPublication(id, shortUrl(id), parseTimestamp(snippet.string("publishedAt")))
+    }
+
+    /** The channel's subscribers (absent when the channel hides them) and videos count. */
+    override suspend fun fetchAccountStats(account: Account, tokens: AccountTokens): AccountStats {
+        val channel = api.call {
+            httpClient.get("${endpoints.youtube}/channels") {
+                bearerAuth(tokens.accessToken)
+                parameter("part", "statistics")
+                parameter("id", account.remoteId)
+            }
+        }.array("items")?.firstOrNull() as? JsonObject
+        val statistics = channel?.obj("statistics")
+            ?: throw PlatformException.Rejected("YouTube did not return the statistics of @${account.username}.")
+        val hidden = (statistics["hiddenSubscriberCount"] as? JsonPrimitive)?.booleanOrNull == true
+        return AccountStats(
+            followers = statistics.long("subscriberCount").takeUnless { hidden },
+            mediaCount = statistics.long("videoCount"),
+        )
     }
 
     /**

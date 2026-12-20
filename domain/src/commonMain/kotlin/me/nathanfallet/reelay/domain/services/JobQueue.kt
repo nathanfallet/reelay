@@ -18,6 +18,8 @@ interface JobQueue {
 
     suspend fun enqueueImport(accountId: Long)
 
+    suspend fun enqueueAccountSnapshot(accountId: Long)
+
     suspend fun enqueueCommentNotification(notification: CommentNotification)
 
 }

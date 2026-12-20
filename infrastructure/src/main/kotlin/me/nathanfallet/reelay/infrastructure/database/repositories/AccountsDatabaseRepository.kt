@@ -164,6 +164,22 @@ class AccountsDatabaseRepository(
             Accounts.select(Accounts.lastImportAt).where { Accounts.id eq id }.firstOrNull()?.get(Accounts.lastImportAt)
         }
 
+    override suspend fun listDueForStats(now: Instant): List<Account> =
+        transactionManager.suspendTransaction {
+            Accounts.selectAll()
+                .where {
+                    (Accounts.status eq AccountStatus.CONNECTED) and
+                        (Accounts.nextStatsAt.isNull() or (Accounts.nextStatsAt lessEq now))
+                }
+                .map { Accounts.toAccount(it) }
+        }
+
+    override suspend fun setNextStats(id: Long, at: Instant) {
+        transactionManager.suspendTransaction {
+            Accounts.update({ Accounts.id eq id }) { it[nextStatsAt] = at }
+        }
+    }
+
     override suspend fun setNextImport(id: Long, at: Instant) {
         transactionManager.suspendTransaction {
             Accounts.update({ Accounts.id eq id }) { it[nextImportAt] = at }

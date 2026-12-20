@@ -27,6 +27,7 @@ class MigrationsTest {
     // Every table in `database.tables` — a new one belongs here too.
     private val tables = arrayOf(
         Accounts,
+        AccountSnapshots,
         Alerts,
         CommentReplies,
         Comments,

@@ -53,6 +53,12 @@ interface AccountsRepository {
     /** Records why an import failed, and the next one when it changes. */
     suspend fun markImportFailed(id: Long, error: String, next: Instant?)
 
+    /** Connected accounts whose reading (followers, posts) is due at [now], or that were never read. */
+    suspend fun listDueForStats(now: Instant): List<Account>
+
+    /** Sets when the account is read next (a lease while the reading runs). */
+    suspend fun setNextStats(id: Long, at: Instant)
+
     suspend fun delete(id: Long): Boolean
 
 }

@@ -31,6 +31,8 @@ data class Account(
     val lastImportAt: Instant? = null,
     val nextImportAt: Instant? = null,
     val lastImportError: String? = null,
+    /** When the account's followers are read next (null: as soon as possible). */
+    val nextStatsAt: Instant? = null,
 )
 
 /** Whether an account can be used. */

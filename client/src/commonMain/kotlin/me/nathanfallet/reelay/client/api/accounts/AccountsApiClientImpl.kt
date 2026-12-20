@@ -10,6 +10,7 @@ import me.nathanfallet.reelay.api.resources.accounts.AccountsApi
 import me.nathanfallet.reelay.api.resources.accounts.CadenceApi
 import me.nathanfallet.reelay.api.resources.accounts.PlatformsApi
 import me.nathanfallet.reelay.api.responses.accounts.AccountResponse
+import me.nathanfallet.reelay.api.responses.accounts.AccountSnapshotsResponse
 import me.nathanfallet.reelay.api.responses.accounts.AccountsResponse
 import me.nathanfallet.reelay.api.responses.accounts.CadenceVerdictResponse
 import me.nathanfallet.reelay.api.responses.accounts.PlatformsResponse
@@ -40,6 +41,9 @@ class AccountsApiClientImpl(
     override suspend fun importPublished(id: Long) {
         client.post(AccountsApi.Id.Import(AccountsApi.Id(id = id)))
     }
+
+    override suspend fun snapshots(id: Long, days: Int): AccountSnapshotsResponse =
+        client.get(AccountsApi.Id.Snapshots(AccountsApi.Id(id = id), days)).body()
 
     override suspend fun checkCadence(accountId: Long, at: Instant?): CadenceVerdictResponse =
         client.get(CadenceApi(accountId, at?.toString())).body()
