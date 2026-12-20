@@ -42,6 +42,10 @@ What reelay does for every platform:
   exposes nothing for a metric, reelay leaves it empty.
 - **Followers over time.** Each account's followers, following and posts count are read every 6 hours
   (Instagram, YouTube), so the followers gained per day can be followed.
+- **Each post against its account's usual.** Views at H+2, H+24 and D+3 are compared to the median of
+  the account's 10 previous posts at the same age (views between two readings are interpolated, and an
+  age that no reading came close to stays empty). Each account also gets its views gained per UTC day,
+  its median views at 24 h and its posts over 3× that median.
 - **Throttle alerts.** An alert is raised when a video is still under a few views at H+2, or when an
   account's latest videos all sit far below its median.
 - **Comments.** Comments are polled in the background and stored with each publication. From the
@@ -334,9 +338,14 @@ Notes:
 
 - **Overview**: the upcoming publications, the top posts of the last 7 days, the open alerts and the
   unanswered comments.
+- **Stats**: each account at a glance (followers and their change over 7 days, median views at 24 h,
+  posts over 3× that median, views gained per day), then every live post with its views, reach, skip
+  rate, average watch time, likes, comments, shares and saves in % of views, trigger DMs sent, and its
+  views at H+2, H+24 and D+3 as a multiple of its account's median at the same age. Filter by account,
+  period and trial reels; sort by any column.
 - **Posts**: create, schedule, cancel and retry posts. A post page shows its publications, the views
   over time, the retention curve when there is one, every metric reading, the comments and the comment
-  triggers.
+  triggers. The views over time are drawn by age against the account's median curve.
 - **Accounts**: connect accounts, set a per-account cadence, and import the posts already published
   (**Import posts**, also done on its own).
 - **Comments**: answer or ignore comments.
@@ -361,7 +370,9 @@ Tools:
 - **Accounts**: `list_platforms`, `list_accounts`, `set_account_cadence`, `check_cadence`,
   `import_published_posts`, `get_account_history`
 - **Stats**: `list_publications`, `get_publication_metrics`, `refresh_metrics`, `get_retention_curve`,
-  `top_posts`, `compare_publications`
+  `top_posts`, `compare_publications`, `get_accounts_overview` (followers, views gained per day, median
+  at 24 h), `list_post_stats` (each post against its account's median at H+2, H+24 and D+3),
+  `get_views_curve` (a post's views by age against its account's median curve)
 - **Comments**: `list_comments`, `poll_comments` (read a publication's comments now, and say why a
   read failed), `list_unanswered_comments`, `reply_to_comment`, `ignore_comment`
 - **Comment triggers**: `create_comment_trigger`, `list_comment_triggers`,
@@ -376,6 +387,7 @@ Everything the dashboard does is under `/api`, as JSON. For example:
 ```sh
 curl -H "Authorization: Bearer $REELAY_ACCESS_TOKEN" localhost:8090/api/publications
 curl -H "Authorization: Bearer $REELAY_ACCESS_TOKEN" "localhost:8090/api/stats/compare?platform=tiktok&ageHours=24"
+curl -H "Authorization: Bearer $REELAY_ACCESS_TOKEN" "localhost:8090/api/stats/posts?accountId=1&trialOnly=true"
 ```
 
 The `client` module is a typed Kotlin Multiplatform client for this API. Any request that changes data

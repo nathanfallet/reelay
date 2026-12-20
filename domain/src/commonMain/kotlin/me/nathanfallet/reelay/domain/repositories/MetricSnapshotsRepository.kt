@@ -18,6 +18,9 @@ interface MetricSnapshotsRepository {
     /** A publication's snapshots, oldest first. */
     suspend fun listByPublication(publicationId: Long): List<MetricSnapshot>
 
+    /** The snapshots of each publication in [publicationIds], oldest first. */
+    suspend fun listByPublications(publicationIds: Collection<Long>): Map<Long, List<MetricSnapshot>>
+
     /** The latest snapshot of each publication in [publicationIds]. */
     suspend fun latestByPublications(publicationIds: Collection<Long>): Map<Long, MetricSnapshot>
 

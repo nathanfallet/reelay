@@ -242,7 +242,7 @@ internal fun retentionChartJson(curves: List<Pair<String, RetentionCurve>>): Str
     }.toString()
 }
 
-private val CHART_PALETTE = listOf("#7c5cff", "#ff5c8a", "#2bb673", "#f5a524", "#3b82f6", "#14b8a6")
+internal val CHART_PALETTE = listOf("#7c5cff", "#ff5c8a", "#2bb673", "#f5a524", "#3b82f6", "#14b8a6")
 
 /** The growth chart of a post: views over time, one line per publication. */
 internal fun growthChartJson(series: List<Pair<String, List<MetricSnapshot>>>): String? {

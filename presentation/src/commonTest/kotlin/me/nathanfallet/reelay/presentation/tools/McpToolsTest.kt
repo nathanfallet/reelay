@@ -34,7 +34,7 @@ class McpToolsTest {
     private val accounts = AccountsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     private val media = MediaRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk())
     private val posts = PostsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
-    private val publications = PublicationsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
+    private val publications = PublicationsRoutesDependencies(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
     private val comments = CommentsRoutesDependencies(mockk(), mockk(), mockk(), mockk())
     private val alerts = AlertsRoutesDependencies(mockk(), mockk())
     private val settings = SettingsRoutesDependencies(mockk(), mockk())
@@ -56,6 +56,7 @@ class McpToolsTest {
             "create_post", "update_post", "cancel_post", "delete_post", "get_post", "list_posts",
             "retry_publication", "register_manual_publication",
             "list_publications", "get_publication_metrics", "refresh_metrics", "top_posts", "compare_publications",
+            "get_accounts_overview", "list_post_stats", "get_views_curve",
             "list_comments", "poll_comments", "list_unanswered_comments", "reply_to_comment", "ignore_comment",
             "create_comment_trigger", "list_comment_triggers", "set_comment_trigger_active", "delete_comment_trigger", "get_dm_log",
             "list_alerts", "acknowledge_alert", "get_settings",

@@ -53,6 +53,9 @@ interface CommentTriggersRepository {
      */
     suspend fun markDeliveriesSeen(recipientId: String, messageId: String?, upTo: Instant, seenAt: Instant): Int
 
+    /** How many trigger DMs went through for each publication in [publicationIds] (absent: none). */
+    suspend fun countSentByPublications(publicationIds: Collection<Long>): Map<Long, Int>
+
     /** The DMs of [postId] (every post when null), by outcome. */
     suspend fun summarizeDeliveries(postId: Long?): DeliverySummary
 

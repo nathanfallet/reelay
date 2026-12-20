@@ -20,6 +20,7 @@ import me.nathanfallet.reelay.presentation.routes.web.commentsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.dashboardWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.loginWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.postsWebRoutes
+import me.nathanfallet.reelay.presentation.routes.web.statsWebRoutes
 import me.nathanfallet.reelay.presentation.routes.web.oAuthWebRoutes
 import me.nathanfallet.reelay.presentation.routes.webhooks.instagramWebhookRoutes
 import me.nathanfallet.reelay.presentation.routes.web.settingsWebRoutes
@@ -61,6 +62,7 @@ fun Application.configureRouting() {
         loginWebRoutes(accessToken)
         webRoutes(get())
         dashboardWebRoutes(get())
+        statsWebRoutes(get())
         postsWebRoutes(get())
         accountsWebRoutes(get())
         commentsWebRoutes(get())

@@ -459,6 +459,10 @@ class FakeMetricSnapshotsRepository : MetricSnapshotsRepository {
     override suspend fun latestByPublications(publicationIds: Collection<Long>) =
         snapshots.filter { it.publicationId in publicationIds }.groupBy { it.publicationId }
             .mapValues { (_, list) -> list.maxBy { it.capturedAt } }
+
+    override suspend fun listByPublications(publicationIds: Collection<Long>) =
+        snapshots.filter { it.publicationId in publicationIds }.groupBy { it.publicationId }
+            .mapValues { (_, list) -> list.sortedBy { it.capturedAt } }
 }
 
 class FakeCommentsRepository : CommentsRepository {
@@ -571,6 +575,10 @@ class FakeCommentTriggersRepository(private val clock: Clock) : CommentTriggersR
         }
         return marked
     }
+
+    override suspend fun countSentByPublications(publicationIds: Collection<Long>) =
+        deliveries.filter { it.publicationId in publicationIds && it.dmStatus == DeliveryStatus.SENT }
+            .groupingBy { it.publicationId }.eachCount()
 
     override suspend fun summarizeDeliveries(postId: Long?): DeliverySummary {
         val scoped = deliveries.filter { postId == null || it.postId == postId }

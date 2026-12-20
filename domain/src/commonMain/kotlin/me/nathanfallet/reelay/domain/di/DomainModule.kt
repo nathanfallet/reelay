@@ -89,6 +89,10 @@ val domainModule: Module = module {
     single<DispatchDueAccountSnapshotsUseCase> { DispatchDueAccountSnapshotsUseCaseImpl(get(), get(), get()) }
     single<CaptureAccountSnapshotUseCase> { CaptureAccountSnapshotUseCaseImpl(get(), get(), get()) }
     single<ListAccountSnapshotsUseCase> { ListAccountSnapshotsUseCaseImpl(get()) }
+    single { PerformanceAnalytics(get(), get(), get(), get(), get(), get()) }
+    single<GetAccountsOverviewUseCase> { get<PerformanceAnalytics>() }
+    single<ListPostPerformanceUseCase> { get<PerformanceAnalytics>() }
+    single<GetViewsCurveUseCase> { get<PerformanceAnalytics>() }
     single<ListCommentsUseCase> { ListCommentsUseCaseImpl(get(), get()) }
     single<ReplyToCommentUseCase> { ReplyToCommentUseCaseImpl(get(), get(), get(), get()) }
     single<SetCommentIgnoredUseCase> { SetCommentIgnoredUseCaseImpl(get()) }

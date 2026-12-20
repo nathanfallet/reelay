@@ -118,6 +118,10 @@ abstract class DomainRepositoriesContract(private val transactionManager: Transa
         val latest = snapshots.latestByPublications(listOf(p2.id))[p2.id]!!
         assertEquals(9, latest.values.views)
         assertNull(snapshots.listByPublication(p2.id).first().values.reach)
+        val byPublication = snapshots.listByPublications(listOf(p1.id, p2.id))
+        assertEquals(listOf(5L, 9L), byPublication.getValue(p2.id).map { it.values.views }, "oldest first")
+        assertFalse(p1.id in byPublication, "a publication without readings is absent")
+        assertTrue(snapshots.listByPublications(emptyList()).isEmpty())
     }
 
     @Test
@@ -195,6 +199,8 @@ abstract class DomainRepositoriesContract(private val transactionManager: Transa
         assertNull(log.getValue(cam.id).dmSeenAt)
         assertEquals(DeliverySummary(sent = 2, failed = 1, pending = 0, seen = 2), triggers.summarizeDeliveries(post.id))
         assertEquals(DeliverySummary(sent = 2, failed = 1, pending = 0, seen = 2), triggers.summarizeDeliveries(null))
+        assertEquals(mapOf(publication.id to 2), triggers.countSentByPublications(listOf(publication.id, 999)))
+        assertTrue(triggers.countSentByPublications(emptyList()).isEmpty())
     }
 
     @Test

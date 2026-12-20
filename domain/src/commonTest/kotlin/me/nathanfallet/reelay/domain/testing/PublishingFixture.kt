@@ -11,6 +11,8 @@ import me.nathanfallet.reelay.domain.usecases.accounts.ListAccountSnapshotsUseCa
 import me.nathanfallet.reelay.domain.usecases.alerts.DetectThrottlingUseCaseImpl
 import me.nathanfallet.reelay.domain.usecases.comments.*
 import me.nathanfallet.reelay.domain.usecases.metrics.CaptureRetentionUseCaseImpl
+import me.nathanfallet.reelay.domain.usecases.metrics.PerformanceAnalytics
+import me.nathanfallet.reelay.domain.usecases.metrics.PublicationStatsAssembler
 import me.nathanfallet.reelay.domain.usecases.metrics.CaptureSnapshotUseCaseImpl
 import me.nathanfallet.reelay.domain.usecases.metrics.DispatchDueSnapshotsUseCaseImpl
 import me.nathanfallet.reelay.domain.services.RuntimeSettings
@@ -24,8 +26,8 @@ import me.nathanfallet.reelay.domain.usecases.settings.FakeSettingsRepository
 class PublishingFixture(
     adapters: List<PlatformAdapter> = listOf(FakePlatformAdapter()),
     settings: Map<Setting, String> = emptyMap(),
+    val clock: TestClock = TestClock(),
 ) {
-    val clock = TestClock()
     val accounts = FakeAccountsRepository(clock)
     val media = FakeMediaAssetsRepository(clock)
     val posts = FakePostsRepository(clock)
@@ -69,6 +71,7 @@ class PublishingFixture(
     val dispatchAccountSnapshots = DispatchDueAccountSnapshotsUseCaseImpl(accounts, platformAdapters, jobs, clock)
     val captureAccountSnapshot = CaptureAccountSnapshotUseCaseImpl(accounts, accountSnapshots, sessions, clock)
     val listAccountSnapshots = ListAccountSnapshotsUseCaseImpl(accountSnapshots, clock)
+    val performance = PerformanceAnalytics(publications, snapshots, accounts, accountSnapshots, triggers, PublicationStatsAssembler(posts, accounts, snapshots), clock)
     val listDeliveries = ListTriggerDeliveriesUseCaseImpl(triggers)
     val dispatchCommentPolls = DispatchDueCommentPollsUseCaseImpl(publications, jobs, clock)
     val replyToComment = ReplyToCommentUseCaseImpl(comments, replies, sessions, responder, clock)

@@ -4,11 +4,15 @@ import io.ktor.http.*
 import io.ktor.server.resources.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import me.nathanfallet.reelay.api.resources.publications.AccountsStatsApi
 import me.nathanfallet.reelay.api.resources.publications.CompareStatsApi
+import me.nathanfallet.reelay.api.resources.publications.PostsStatsApi
 import me.nathanfallet.reelay.api.resources.publications.PublicationsApi
 import me.nathanfallet.reelay.api.resources.publications.TopStatsApi
 import me.nathanfallet.reelay.api.responses.metrics.RetentionCurvesResponse
 import me.nathanfallet.reelay.api.responses.metrics.SnapshotsResponse
+import me.nathanfallet.reelay.api.responses.publications.AccountsOverviewResponse
+import me.nathanfallet.reelay.api.responses.publications.PostPerformanceListResponse
 import me.nathanfallet.reelay.api.responses.publications.PublicationStatsListResponse
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
 import me.nathanfallet.reelay.domain.usecases.metrics.*
@@ -21,7 +25,9 @@ import me.nathanfallet.reelay.presentation.mappers.publications.toComparisonResp
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationStatsResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toRetentionCurveResponse
+import me.nathanfallet.reelay.presentation.mappers.publications.toResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toSnapshotResponse
+import kotlin.time.Instant
 
 /** Use cases the publication and stats surfaces need. Shared by the HTTP routes here and the MCP tools. */
 data class PublicationsRoutesDependencies(
@@ -33,6 +39,9 @@ data class PublicationsRoutesDependencies(
     val comparePublicationsUseCase: ComparePublicationsUseCase,
     val listRetentionCurvesUseCase: ListRetentionCurvesUseCase,
     val captureRetentionUseCase: CaptureRetentionUseCase,
+    val getAccountsOverviewUseCase: GetAccountsOverviewUseCase,
+    val listPostPerformanceUseCase: ListPostPerformanceUseCase,
+    val getViewsCurveUseCase: GetViewsCurveUseCase,
 )
 
 fun Route.publicationsRoutes(dependencies: PublicationsRoutesDependencies) = with(dependencies) {
@@ -62,6 +71,20 @@ fun Route.publicationsRoutes(dependencies: PublicationsRoutesDependencies) = wit
         val publication = retryPublicationUseCase(params.parent.id)
             ?: return@postAction call.respond(HttpStatusCode.NotFound, "Publication ${params.parent.id} not found")
         call.respond(publication.toPublicationResponse())
+    }
+    get<PublicationsApi.Id.Curve> { params ->
+        val curve = getViewsCurveUseCase(params.parent.id)
+            ?: return@get call.respond(HttpStatusCode.NotFound, "Publication ${params.parent.id} not found")
+        call.respond(curve.toResponse())
+    }
+    get<AccountsStatsApi> { params ->
+        call.respond(AccountsOverviewResponse(getAccountsOverviewUseCase(params.days).map { it.toResponse() }))
+    }
+    get<PostsStatsApi> { params ->
+        val since = params.since?.let { runCatching { Instant.parse(it) }.getOrNull() ?: throw IllegalArgumentException("\"since\" is not an ISO-8601 instant.") }
+        val until = params.until?.let { runCatching { Instant.parse(it) }.getOrNull() ?: throw IllegalArgumentException("\"until\" is not an ISO-8601 instant.") }
+        val posts = listPostPerformanceUseCase(params.accountId, since, until, params.trialOnly, params.limit)
+        call.respond(PostPerformanceListResponse(posts.map { it.toResponse() }))
     }
     get<TopStatsApi> { params ->
         val top = topPublicationsUseCase(params.accountId, parsePlatform(params.platform), params.days, params.limit)

@@ -59,6 +59,18 @@ class MetricSnapshotsDatabaseRepository(
                 .map { MetricSnapshots.toMetricSnapshot(it) }
         }
 
+    override suspend fun listByPublications(publicationIds: Collection<Long>): Map<Long, List<MetricSnapshot>> {
+        if (publicationIds.isEmpty()) return emptyMap()
+        return transactionManager.suspendTransaction {
+            publicationIds.chunked(500).flatMap { chunk ->
+                MetricSnapshots.selectAll()
+                    .where { MetricSnapshots.publicationId inList chunk }
+                    .orderBy(MetricSnapshots.capturedAt to SortOrder.ASC)
+                    .map { MetricSnapshots.toMetricSnapshot(it) }
+            }.groupBy { it.publicationId }
+        }
+    }
+
     override suspend fun latestByPublications(publicationIds: Collection<Long>): Map<Long, MetricSnapshot> {
         if (publicationIds.isEmpty()) return emptyMap()
         return transactionManager.suspendTransaction {

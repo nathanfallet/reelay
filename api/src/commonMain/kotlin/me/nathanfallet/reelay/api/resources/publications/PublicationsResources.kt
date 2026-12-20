@@ -30,6 +30,11 @@ class PublicationsApi(
         @Resource("retention")
         class Retention(val parent: Id)
 
+        /** The views by age against the account's median curve. */
+        @Serializable
+        @Resource("curve")
+        class Curve(val parent: Id)
+
         /** Publishes a failed publication again. */
         @Serializable
         @Resource("retry")
@@ -51,4 +56,23 @@ class CompareStatsApi(
     val platform: String? = null,
     val ageHours: Int = 24,
     val limit: Int = 30,
+)
+
+/** Every connected account at a glance, with its last [days] UTC days. */
+@Serializable
+@Resource("/api/stats/accounts")
+class AccountsStatsApi(val days: Int = 14)
+
+/**
+ * Live posts with their views at equal ages against their account's median; [since] and [until] are
+ * ISO-8601 instants (publication time).
+ */
+@Serializable
+@Resource("/api/stats/posts")
+class PostsStatsApi(
+    val accountId: Long? = null,
+    val since: String? = null,
+    val until: String? = null,
+    val trialOnly: Boolean = false,
+    val limit: Int = 200,
 )

@@ -4,7 +4,9 @@
 //   { "yInvert": bool, "xUnit"?: "seconds", "vSuffix"?: "%",
 //     "series": [{ "label", "color", "points": [{ "t": epochMs, "v": num }], "country"?, "badge"? }],
 //     "filters": { "country"?: bool, "period"?: [days], "top"?: [rankThresholds] } }
-// `t` is an epoch in ms, or seconds into a video with `xUnit: "seconds"` (retention curves); `vSuffix`
+// `t` is an epoch in ms, or seconds into a video with `xUnit: "seconds"` (retention curves), or hours
+// since publication with `xUnit: "hours"` (a post against its account's median); a series with
+// `dashed: true` is drawn dashed (a reference line); `vSuffix`
 // follows each value in the tooltip. `yInvert` puts smaller values on top (ranks: #1 at the top). The legend shows each series' `badge`
 // (e.g. its current rank) and toggles the line. Any declared `filters` render as controls in the chart
 // card header (a `.chart-controls` slot): a country selector, a Top-N segmented control (rank charts),
@@ -78,7 +80,9 @@
         var invert = data.yInvert === true;
         var fmtX = data.xUnit === "seconds"
             ? function (t) { return (Math.round(t * 10) / 10) + " s"; }
-            : fmtDate;
+            : data.xUnit === "hours"
+                ? function (t) { return t >= 48 ? (Math.round(t / 2.4) / 10) + " d" : (Math.round(t * 10) / 10) + " h"; }
+                : fmtDate;
         var vSuffix = data.vSuffix || "";
         var filters = data.filters || {};
 
@@ -208,7 +212,9 @@
                 var g = el("g", {class: "chart-series"});
                 if (pts.length > 1) {
                     var d = pts.map(function (p) { return xScale(p.t) + "," + yScale(p.v); }).join(" ");
-                    g.appendChild(el("polyline", {points: d, stroke: s.color, fill: "none"}));
+                    var line = {points: d, stroke: s.color, fill: "none"};
+                    if (s.dashed) line["stroke-dasharray"] = "6 5";
+                    g.appendChild(el("polyline", line));
                 }
                 pts.forEach(function (p) {
                     var cx = xScale(p.t), cy = yScale(p.v);

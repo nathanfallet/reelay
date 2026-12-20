@@ -45,6 +45,13 @@
                 </div>
             </#if>
 
+            <#if view.curveJson??>
+                <div class="card chart-card">
+                    <div class="card-head chart-head"><span>Views by age, against the account's median</span><div class="chart-controls"></div></div>
+                    <div class="rank-chart" data-chart="${view.curveJson}"></div>
+                </div>
+            </#if>
+
             <#if view.retentionJson??>
                 <div class="card chart-card">
                     <div class="card-head chart-head"><span>Retention: viewers still watching</span><div class="chart-controls"></div></div>

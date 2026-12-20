@@ -121,6 +121,15 @@ class CommentTriggersDatabaseRepository(
             }) { it[dmSeenAt] = seenAt }
         }
 
+    override suspend fun countSentByPublications(publicationIds: Collection<Long>): Map<Long, Int> =
+        if (publicationIds.isEmpty()) emptyMap() else transactionManager.suspendTransaction {
+            val count = TriggerDeliveries.id.count()
+            TriggerDeliveries.select(TriggerDeliveries.publicationId, count)
+                .where { (TriggerDeliveries.publicationId inList publicationIds) and (TriggerDeliveries.dmStatus eq DeliveryStatus.SENT) }
+                .groupBy(TriggerDeliveries.publicationId)
+                .associate { it[TriggerDeliveries.publicationId].value to it[count].toInt() }
+        }
+
     override suspend fun summarizeDeliveries(postId: Long?): DeliverySummary =
         transactionManager.suspendTransaction {
             val scope = if (postId == null) Op.TRUE else TriggerDeliveries.postId eq postId

@@ -3,6 +3,8 @@ package me.nathanfallet.reelay.presentation.tools.publications
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import me.nathanfallet.reelay.api.responses.metrics.RetentionCurvesResponse
 import me.nathanfallet.reelay.api.responses.metrics.SnapshotsResponse
+import me.nathanfallet.reelay.api.responses.publications.AccountsOverviewResponse
+import me.nathanfallet.reelay.api.responses.publications.PostPerformanceListResponse
 import me.nathanfallet.reelay.api.responses.publications.PublicationStatsListResponse
 import me.nathanfallet.reelay.domain.models.publications.PublicationState
 import me.nathanfallet.reelay.presentation.extensions.parsePlatform
@@ -11,7 +13,9 @@ import me.nathanfallet.reelay.presentation.mappers.publications.toComparisonResp
 import me.nathanfallet.reelay.presentation.mappers.publications.toPublicationStatsResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toRetentionCurveResponse
 import me.nathanfallet.reelay.presentation.routes.publications.NO_RETENTION
+import me.nathanfallet.reelay.presentation.mappers.publications.toResponse
 import me.nathanfallet.reelay.presentation.mappers.publications.toSnapshotResponse
+import kotlin.time.Instant
 import me.nathanfallet.reelay.presentation.routes.publications.PublicationsRoutesDependencies
 import me.nathanfallet.reelay.presentation.tools.*
 
@@ -65,6 +69,54 @@ fun Server.statsTools(dependencies: PublicationsRoutesDependencies) = with(depen
         val id = request.requireLong("publicationId")
         if (request.boolean("refresh") == true) captureRetentionUseCase(id) ?: return@tool toolError(NO_RETENTION)
         toolJson(RetentionCurvesResponse(listRetentionCurvesUseCase(id).map { it.toRetentionCurveResponse() }))
+    }
+    tool(
+        name = "get_accounts_overview",
+        description = "Every connected account at a glance: followers (and gained over 7 days), the median views at " +
+                "24 h of its 10 latest measured posts, how many posts of the last 30 days beat 3x that median, and " +
+                "one row per UTC day: views gained by all its posts that day (interpolated between readings) and " +
+                "followers. Use it for the evening review.",
+        inputSchema = schema {
+            integerProperty("days", "How many UTC days, today included (default 14).")
+        },
+    ) { request ->
+        toolJson(AccountsOverviewResponse(getAccountsOverviewUseCase(request.int("days") ?: 14).map { it.toResponse() }))
+    }
+    tool(
+        name = "list_post_stats",
+        description = "The posts table: live posts newest first, with the latest reading, interaction rates in % of " +
+                "views (likes, comments, shares, saves), trigger DMs sent, a trial reel flag, and views at H+2, H+24 " +
+                "and D+3 against the account's median at the same age (median of its 10 previous posts measured " +
+                "then; multiple = views / median). Null where the post is not that old or the account has too few " +
+                "measured posts.",
+        inputSchema = schema {
+            integerProperty("accountId", "Only this account.")
+            stringProperty("since", "Published at or after this ISO-8601 instant.")
+            stringProperty("until", "Published before this ISO-8601 instant.")
+            booleanProperty("trialOnly", "Only trial reels.")
+            integerProperty("limit", "How many at most (default 200).")
+        },
+    ) { request ->
+        fun instant(name: String) = request.string(name)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (request.string("since") != null && instant("since") == null) return@tool toolError("\"since\" is not an ISO-8601 instant.")
+        if (request.string("until") != null && instant("until") == null) return@tool toolError("\"until\" is not an ISO-8601 instant.")
+        val posts = listPostPerformanceUseCase(
+            request.long("accountId"), instant("since"), instant("until"), request.boolean("trialOnly") ?: false, request.int("limit") ?: 200,
+        )
+        toolJson(PostPerformanceListResponse(posts.map { it.toResponse() }))
+    }
+    tool(
+        name = "get_views_curve",
+        description = "A publication's views by age (hours since it went live, one point per reading) against its " +
+                "account's median curve at the same ages (median of its 10 previous posts), to see when a post " +
+                "takes off or stalls compared with the usual.",
+        inputSchema = schema(required = listOf("publicationId")) {
+            integerProperty("publicationId", "The publication id (see list_publications or list_post_stats).")
+        },
+    ) { request ->
+        val id = request.requireLong("publicationId")
+        val curve = getViewsCurveUseCase(id) ?: return@tool toolError("Publication $id not found.")
+        toolJson(curve.toResponse())
     }
     tool(
         name = "top_posts",

@@ -155,6 +155,8 @@ data class PostDetailView(
     val chartJson: String?,
     val retentionJson: String?,
     val snapshots: List<SnapshotRowView>,
+    /** The first live publication's views by age against its account's median (dashed). */
+    val curveJson: String? = null,
     val triggers: List<TriggerView>,
     val deliveries: List<DeliveryView>,
     /** "3 sent · 2 seen · 1 failed", for the DM log's header. */
@@ -224,4 +226,66 @@ data class AlertsView(
     val alerts: List<AlertView>,
     val showAll: Boolean,
     val notice: NoticeView?,
+)
+
+/** The stats page: the accounts at a glance, their days, and the posts table. */
+data class StatsView(
+    val layout: LayoutView,
+    val accounts: List<AccountCardView>,
+    val viewsChartJson: String?,
+    val followersChartJson: String?,
+    val posts: List<PostStatsRowView>,
+    val periods: List<StatsFilterView>,
+    val accountFilters: List<StatsFilterView>,
+    val trialFilter: StatsFilterView,
+)
+
+data class StatsFilterView(val label: String, val href: String, val active: Boolean)
+
+data class AccountCardView(
+    val username: String,
+    val platform: String,
+    val followers: String,
+    val followersGained7d: String?,
+    val medianViews24h: String,
+    val outliers: String,
+    val today: String,
+    val yesterday: String,
+)
+
+/**
+ * One row of the posts table. The `*Sort` fields are the raw numbers the table sorts on (-1 when
+ * unknown), the others are what it shows.
+ */
+data class PostStatsRowView(
+    val postId: Long,
+    val label: String,
+    val account: String,
+    val published: String,
+    val publishedSort: Long,
+    val age: String,
+    val ageSort: Double,
+    val views: String,
+    val viewsSort: Long,
+    val reach: String,
+    val reachSort: Long,
+    val h2: String,
+    val h2Sort: Double,
+    val h24Views: String,
+    val h24ViewsSort: Long,
+    val h24Median: String,
+    /** Views at 24 h ÷ the account's median at 24 h. */
+    val medianMultiple24h: String,
+    val medianMultiple24hSort: Double,
+    val medianMultiple24hClass: String,
+    val d3: String,
+    val d3Sort: Double,
+    val likes: String,
+    val comments: String,
+    val shares: String,
+    val saves: String,
+    val skip: String,
+    val averageWatch: String,
+    val dms: Int,
+    val trial: String,
 )
